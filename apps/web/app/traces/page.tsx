@@ -1,21 +1,26 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
 import { ApiUnavailable } from "@/components/api-unavailable";
-import { EmptyState } from "@/components/empty-state";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { TraceTable } from "@/components/trace-table";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { listEvaluations, listProjects, listTraces, listVersions } from "@/lib/api";
+import { plural } from "@/lib/format";
+import { traceQuestion } from "@/lib/release";
 import type { RunStatus, Trace } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Runs" };
 
 function dateFilter(trace: Trace, from?: string, to?: string): boolean {
   const started = new Date(trace.started_at).getTime();
   if (from && started < new Date(from).getTime()) return false;
-  if (to && started > new Date(to).getTime()) return false;
+  if (to && started > new Date(to.includes("T") ? to : `${to}T23:59:59`).getTime()) return false;
   return true;
 }
 
 function searchableText(trace: Trace): string {
-  const input = trace.input && typeof trace.input === "object" && !Array.isArray(trace.input)
-    ? trace.input.question
-    : null;
-  return `${trace.name} ${typeof input === "string" ? input : ""}`.toLowerCase();
+  return `${trace.name} ${traceQuestion(trace) ?? ""}`.toLowerCase();
 }
 
 export default async function TracesPage({
@@ -37,133 +42,102 @@ export default async function TracesPage({
   let evaluations;
   try {
     projects = await listProjects();
-    const versionsByProject = await Promise.all(projects.map((project) => listVersions(project.id)));
-    versions = versionsByProject.flat();
+    versions = (await Promise.all(projects.map((project) => listVersions(project.id)))).flat();
     [traces, evaluations] = await Promise.all([
-      listTraces({
-        projectId: projectId || undefined,
-        versionId: versionId || undefined,
-        status: status || undefined,
-        limit: 100
-      }),
-      listEvaluations({ limit: 200 })
+      listTraces({ projectId: projectId || undefined, versionId: versionId || undefined, status: status || undefined, limit: 100 }),
+      listEvaluations({ projectId: projectId || undefined, limit: 200 })
     ]);
   } catch (error) {
-    return (
-      <ApiUnavailable
-        title="Runs cannot reach the AgentGuard API"
-        detail={error instanceof Error ? error.message : String(error)}
-      />
-    );
+    return <ApiUnavailable title="Runs can’t reach the AgentGuard API" detail={error instanceof Error ? error.message : String(error)} />;
   }
-  const selectedProjectVersions = projectId
-    ? versions.filter((version) => version.project_id === projectId)
-    : versions;
+  const selectedProjectVersions = projectId ? versions.filter((version) => version.project_id === projectId) : versions;
   const visibleTraces = traces.items.filter(
     (trace) => dateFilter(trace, from, to) && (!search || searchableText(trace).includes(search.toLowerCase()))
   );
   const hasFilters = Boolean(projectId || versionId || status || from || to || search);
 
   return (
-    <div className="space-y-6">
-      <section className="page-intro">
-        <div className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Investigate</div>
-        <h1 className="mt-2 text-2xl font-semibold text-ink-950">Runs</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          One row is one application execution. Open a run to see its answer, evidence, checks, and detailed steps.
-        </p>
-      </section>
+    <div className="space-y-5">
+      <PageHeader
+        title="Runs"
+        description="Every execution of your app that AgentGuard recorded. Open one to see its answer, the checks it was graded on, and each step it took."
+      />
 
-      <form className="tool-panel flex flex-wrap items-center gap-2 p-3">
-        <label className="min-w-52 flex-1">
-          <span className="sr-only">Search runs</span>
-          <input
-            name="q"
-            type="search"
-            defaultValue={search}
-            placeholder="Search runs..."
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-ink-950 outline-none transition focus:border-cyan-500 focus:bg-white"
-          />
-        </label>
-        <label>
-          <span className="sr-only">Project</span>
-          <select
-            name="project_id"
-            defaultValue={projectId}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-ink-950"
-          >
-            <option value="">All projects</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Version</span>
-          <select
-            name="version_id"
-            defaultValue={versionId}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-ink-950"
-          >
-            <option value="">All versions</option>
-            {selectedProjectVersions.map((version) => (
-              <option key={version.id} value={version.id}>
-                {version.version}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">Execution status</span>
-          <select
-            name="status"
-            defaultValue={status}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-ink-950"
-          >
-            <option value="">Any execution</option>
-            <option value="OK">Completed</option>
-            <option value="ERROR">Runtime error</option>
-            <option value="UNSET">Unknown</option>
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">From date</span>
-          <input
-            name="from"
-            type="datetime-local"
-            defaultValue={from}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-ink-950"
-          />
-        </label>
-        <label>
-            <span className="sr-only">To date</span>
-            <input
-              name="to"
-              type="datetime-local"
-              defaultValue={to}
-              className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-ink-950"
-            />
-        </label>
-        <button className="rounded-lg bg-ink-900 px-4 py-2 text-sm font-medium text-white">Filter</button>
-        <span className="ml-auto px-2 text-sm text-slate-500">{visibleTraces.length} runs</span>
-      </form>
-
-      {hasFilters ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-          <span>Showing a filtered view.</span>
-          <a href="/traces" className="font-medium text-cyan-800 hover:underline">Clear every filter</a>
-        </div>
-      ) : null}
-
-      {visibleTraces.length === 0 ? (
+      {traces.items.length === 0 && !hasFilters ? (
         <EmptyState
-          title="No runs match these filters"
-          description="Adjust the filters or submit runs from an instrumented application."
+          title="No runs recorded yet"
+          description="Runs appear when your app sends them through the SDK, or when you run a test suite."
+          actions={
+            <>
+              <Link href="/docs" className="btn-dark">SDK quickstart</Link>
+              <Link href="/datasets" className="btn-secondary">Run a test suite</Link>
+            </>
+          }
         />
       ) : (
-        <TraceTable traces={visibleTraces} projects={projects} versions={versions} evaluations={evaluations.items} />
+        <>
+          <AutoSubmitForm className="card flex flex-wrap items-end gap-3 p-4">
+            <label className="min-w-48 flex-[2]">
+              <span className="field-label mb-1.5">Search</span>
+              <input name="q" type="search" defaultValue={search} placeholder="Question or run name" className="input" />
+            </label>
+            <label className="min-w-36 flex-1">
+              <span className="field-label mb-1.5">Project</span>
+              <select name="project_id" defaultValue={projectId} className="select">
+                <option value="">All projects</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-28 flex-1">
+              <span className="field-label mb-1.5">Version</span>
+              <select name="version_id" defaultValue={versionId} className="select">
+                <option value="">All versions</option>
+                {selectedProjectVersions.map((version) => (
+                  <option key={version.id} value={version.id}>{version.version}</option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-32 flex-1">
+              <span className="field-label mb-1.5">Outcome</span>
+              <select name="status" defaultValue={status} className="select">
+                <option value="">Any</option>
+                <option value="OK">Completed</option>
+                <option value="ERROR">Errored</option>
+                <option value="UNSET">Unknown</option>
+              </select>
+            </label>
+            <details className="w-full" open={Boolean(from || to) || undefined}>
+              <summary className="text-sm font-semibold text-slate-600">Date range</summary>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <label>
+                  <span className="field-label mb-1.5">From</span>
+                  <input name="from" type="date" defaultValue={from} className="input" />
+                </label>
+                <label>
+                  <span className="field-label mb-1.5">To</span>
+                  <input name="to" type="date" defaultValue={to} className="input" />
+                </label>
+              </div>
+            </details>
+            <button className="sr-only">Apply filters</button>
+          </AutoSubmitForm>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-slate-600">
+            <span>
+              {plural(visibleTraces.length, "run")}
+              {hasFilters ? " match these filters" : ""}
+            </span>
+            {hasFilters ? <Link href="/traces" className="link">Clear filters</Link> : null}
+          </div>
+
+          {visibleTraces.length === 0 ? (
+            <EmptyState title="No runs match these filters" description="Try a wider date range or a different version." actions={<Link href="/traces" className="btn-secondary">Clear filters</Link>} />
+          ) : (
+            <TraceTable traces={visibleTraces} projects={projects} versions={versions} evaluations={evaluations.items} />
+          )}
+        </>
       )}
     </div>
   );

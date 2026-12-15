@@ -1,36 +1,34 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { TutorialPlayer } from "@/components/tutorial-player";
+import { getSession } from "@/lib/session";
+
 import { seedDemoAction } from "../actions";
 
-export default function TutorialPage() {
+export const metadata: Metadata = { title: "Guided tour" };
+
+export default async function TutorialPage() {
+  const session = await getSession();
   return (
     <div className="space-y-8">
-      <section className="border-b border-slate-200 pb-8">
-        <div className="text-xs font-medium uppercase tracking-[0.22em] text-cyan-700">
-          Product tutorial
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight text-ink-950 sm:text-[2.5rem]">
+            How AgentGuard works, in five steps
+          </h1>
+          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-slate-600">
+            Follow one change, from connecting your app to a ship or don’t-ship decision.
+          </p>
         </div>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-normal text-ink-950">
-          Follow a change from setup to release.
-        </h1>
-        <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
-          Connect an AI application, run a test suite, compare a candidate, investigate regressions,
-          and review the release decision.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        {session ? (
           <form action={seedDemoAction}>
-            <button className="rounded-full bg-ink-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-800">
-              Load example workspace
-            </button>
+            <button className="btn-dark">Try it with example data</button>
           </form>
-          <Link
-            className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-ink-950 hover:border-cyan-400"
-            href="/traces"
-          >
-            Open runs
-          </Link>
-        </div>
-      </section>
+        ) : (
+          <Link href="/auth?mode=register" className="btn-dark">Create a free account</Link>
+        )}
+      </header>
 
       <TutorialPlayer />
     </div>

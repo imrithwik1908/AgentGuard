@@ -366,6 +366,7 @@ export async function createDataset(input: {
     expected_substring?: string;
     expectations?: Record<string, unknown>;
     evaluators?: string[];
+    metadata?: Record<string, unknown>;
   }>;
 }): Promise<Dataset> {
   return request<Dataset>("/api/v1/datasets", {
