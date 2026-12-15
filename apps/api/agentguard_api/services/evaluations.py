@@ -816,7 +816,7 @@ async def decide_release(
     reasons: list[str] = []
     candidate_pass_rate = comparison.candidate.pass_rate
     if candidate_pass_rate is None:
-        reasons.append("Candidate has no evaluation results yet.")
+        reasons.append("The candidate has no check results yet.")
 
     paired_regressions = len(paired["regressed"])
     comparable_count = len(paired["regressed"]) + len(paired["improved"]) + len(paired["unchanged"])
@@ -851,25 +851,26 @@ async def decide_release(
 
     if comparable_count == 0:
         reasons.append(
-            "No behavioral test cases have evaluation evidence for both baseline and candidate."
+            "No scenario has results from both the baseline and the candidate yet."
         )
 
     if paired["not_comparable"]:
         reasons.append(
-            f"{len(paired['not_comparable'])} test-case evaluations are missing "
-            "baseline or candidate evidence."
+            f"{_count(len(paired['not_comparable']), 'check')} "
+            f"{'is' if len(paired['not_comparable']) == 1 else 'are'} "
+            "missing a result from one version."
         )
 
     coverage_blocked = comparison_coverage < minimum_evaluation_coverage
     if coverage_blocked:
         reasons.append(
-            f"Comparison coverage {comparison_coverage} is below required "
-            f"{minimum_evaluation_coverage}."
+            f"Only {_pct(comparison_coverage)} of checks have results from both versions "
+            f"(at least {_pct(minimum_evaluation_coverage)} required)."
         )
 
     if missing_required_evaluators:
         reasons.append(
-            "Required evaluator evidence is missing: "
+            "Required checks have no results: "
             + ", ".join(missing_required_evaluators)
             + "."
         )
@@ -884,7 +885,7 @@ async def decide_release(
     runtime_blocked = bool(runtime_failures)
     if runtime_blocked:
         reasons.append(
-            f"Candidate has {len(runtime_failures)} runtime-success check(s) that failed."
+            f"{_count(len(runtime_failures), 'run')} of the candidate failed with a runtime error."
         )
 
     regressed_case_ids = {
@@ -906,7 +907,9 @@ async def decide_release(
         )
     critical_blocked = critical_regression_count > 0
     if critical_blocked:
-        reasons.append(f"Candidate regressed {critical_regression_count} critical test case(s).")
+        reasons.append(
+            f"{_count(critical_regression_count, 'critical scenario')} got worse in the candidate."
+        )
 
     pass_rate_blocked = False
     if (
@@ -916,25 +919,26 @@ async def decide_release(
     ):
         pass_rate_blocked = True
         reasons.append(
-            f"Candidate pass rate {candidate_pass_rate} is below required {minimum_pass_rate}."
+            f"The candidate passed {_pct(candidate_pass_rate)} of checks "
+            f"(at least {_pct(minimum_pass_rate)} required)."
         )
 
     regression_blocked = paired_regressions > maximum_regressions
     if regression_blocked:
         reasons.append(
-            f"Candidate introduced {paired_regressions} paired regressions; maximum allowed is "
-            f"{maximum_regressions}."
+            f"{_count(paired_regressions, 'check')} that passed in the baseline "
+            f"{'fails' if paired_regressions == 1 else 'fail'} in the candidate "
+            f"(allowed: {maximum_regressions})."
         )
 
     score_drop_blocked = False
     if paired_average_score_delta is None:
-        reasons.append("Paired score delta is unavailable.")
+        reasons.append("The average score change between versions could not be calculated.")
     elif paired_average_score_delta < -allowed_score_drop:
         score_drop_blocked = True
         reasons.append(
-            "Candidate paired average score changed by "
-            f"{paired_average_score_delta}, beyond allowed drop "
-            f"{allowed_score_drop}."
+            f"The average score dropped by {_points(paired_average_score_delta)} "
+            f"(allowed drop: {_points(allowed_score_drop)})."
         )
 
     has_missing_evidence = (
@@ -953,16 +957,16 @@ async def decide_release(
 
     if not reasons:
         decision = "PASS"
-        summary = "Candidate satisfies the configured release criteria."
+        summary = "The candidate meets every release requirement."
     elif has_missing_evidence and not has_blocker:
         decision = "REVIEW"
-        summary = "AgentGuard does not have enough paired evidence for an automatic ship decision."
+        summary = "There isn’t enough paired evidence yet to decide automatically."
     elif has_blocker:
         decision = "BLOCK"
-        summary = "Candidate should not ship under the current release criteria."
+        summary = "The candidate doesn’t meet the release requirements."
     else:
         decision = "REVIEW"
-        summary = "Candidate needs human review before release."
+        summary = "A person should review the candidate before it ships."
 
     return ReleaseDecision(
         project_id=comparison.project_id,
@@ -970,7 +974,7 @@ async def decide_release(
         candidate_version_id=candidate_version_id,
         decision=decision,
         summary=summary,
-        reasons=reasons or ["No blocking issues detected."],
+        reasons=reasons or ["Nothing blocks this release."],
         comparison=comparison,
         minimum_pass_rate=minimum_pass_rate,
         maximum_regressions=maximum_regressions,
@@ -981,3 +985,21 @@ async def decide_release(
         runtime_failure_count=len(runtime_failures),
         critical_regression_count=critical_regression_count,
     )
+
+
+def _count(value: int, noun: str) -> str:
+    return f"{value} {noun}{'' if value == 1 else 's'}"
+
+
+def _pct(value) -> str:
+    if value is None:
+        return "an unknown share"
+    percent = Decimal(str(value)) * 100
+    text = f"{percent:.1f}".rstrip("0").rstrip(".")
+    return f"{text}%"
+
+
+def _points(value) -> str:
+    points = abs(Decimal(str(value))) * 100
+    text = f"{points:.1f}".rstrip("0").rstrip(".")
+    return f"{text} points"

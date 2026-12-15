@@ -362,7 +362,7 @@ async def test_release_policy_requires_evidence_and_blocks_runtime_and_critical_
     assert missing_evidence.status_code == 200, missing_evidence.text
     assert missing_evidence.json()["decision"] == "REVIEW"
     assert any(
-        "Required evaluator evidence is missing" in reason
+        "Required checks have no results" in reason
         for reason in missing_evidence.json()["reasons"]
     )
 
@@ -423,5 +423,5 @@ async def test_release_policy_requires_evidence_and_blocks_runtime_and_critical_
     assert decision["decision"] == "BLOCK"
     assert decision["runtime_failure_count"] == 1
     assert decision["critical_regression_count"] == 1
-    assert any("runtime-success" in reason for reason in decision["reasons"])
-    assert any("critical test case" in reason for reason in decision["reasons"])
+    assert any("runtime error" in reason for reason in decision["reasons"])
+    assert any("critical scenario" in reason for reason in decision["reasons"])

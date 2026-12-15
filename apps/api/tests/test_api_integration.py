@@ -205,7 +205,7 @@ async def test_trace_ingestion_api_checkpoint_behaviors(api_client):
     release = release_response.json()
     assert release["decision"] == "REVIEW"
     assert release["comparison"]["regression_count_delta"] == 1
-    assert any("No behavioral test cases" in reason for reason in release["reasons"])
+    assert any("No scenario has results from both" in reason for reason in release["reasons"])
 
     ci_response = await api_client.get(
         "/api/v1/ci/release-gate",
@@ -350,7 +350,7 @@ async def test_trace_ingestion_api_checkpoint_behaviors(api_client):
     assert paired_release_response.status_code == 200
     paired_release = paired_release_response.json()
     assert paired_release["decision"] == "BLOCK"
-    assert any("paired regressions" in reason for reason in paired_release["reasons"])
+    assert any("in the candidate" in reason for reason in paired_release["reasons"])
 
     job_response = await api_client.post(
         "/api/v1/evaluations/jobs",
