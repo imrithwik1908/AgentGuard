@@ -1,18 +1,17 @@
 export default function Loading() {
   return (
-    <section className="mx-auto flex min-h-[58vh] max-w-2xl items-center justify-center px-6 text-center">
-      <div>
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-950 text-sm font-bold text-white shadow-panel">
-          AG
-        </div>
-        <div className="mx-auto mt-6 h-1.5 w-40 overflow-hidden rounded-full bg-slate-200">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-cyan-600" />
-        </div>
-        <h1 className="mt-6 text-xl font-semibold text-slate-950">Connecting to AgentGuard</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          Loading your workspace and evaluation evidence. This can take a moment after inactivity.
-        </p>
+    <div aria-busy="true" aria-live="polite" className="animate-pulse">
+      <span className="sr-only">Loading your workspace</span>
+      <div className="h-8 w-56 rounded-lg bg-slate-200/80" />
+      <div className="mt-3 h-4 w-96 max-w-full rounded bg-slate-200/70" />
+      <div className="mt-9 h-56 rounded-2xl bg-white shadow-panel ring-1 ring-line" />
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="h-28 rounded-2xl bg-white ring-1 ring-line" />
+        <div className="h-28 rounded-2xl bg-white ring-1 ring-line" />
       </div>
-    </section>
+      <p className="mt-6 text-sm text-slate-500">
+        Loading your workspace. After a quiet period the hosted API can take up to a minute to wake up.
+      </p>
+    </div>
   );
 }

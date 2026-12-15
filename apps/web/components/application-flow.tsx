@@ -11,8 +11,8 @@ export function ApplicationFlow({
 }) {
   if (!stages.length) {
     return (
-      <div className="border-l-2 border-slate-200 py-2 pl-4 text-sm text-slate-600">
-        The application flow will appear after AgentGuard receives an instrumented run.
+      <div className="text-sm text-slate-600">
+        The step-by-step map appears once this run records its steps with the SDK.
       </div>
     );
   }
@@ -20,11 +20,8 @@ export function ApplicationFlow({
   return (
     <div>
       <div className="flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Application map</div>
-          <h2 className="mt-1 text-lg font-semibold text-ink-950">{title}</h2>
-        </div>
-        <div className="hidden text-xs text-slate-500 sm:block">Built from recorded run steps</div>
+        <h2 className="section-title">{title}</h2>
+        <div className="hidden text-xs text-slate-500 sm:block">Built from the steps this run recorded</div>
       </div>
       <div className="mt-5 overflow-x-auto pb-2">
         <ol className="flex min-w-max items-start">
@@ -50,7 +47,7 @@ export function ApplicationFlow({
                     <div className="text-sm font-semibold">{stage.label}</div>
                     <div className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{stage.detail}</div>
                     {highlighted ? (
-                      <div className="mt-2 text-xs font-medium text-amber-700">First supported difference</div>
+                      <div className="mt-2 pill bg-amber-100 px-2 text-[11px] text-amber-800">First failing check points here</div>
                     ) : null}
                   </div>
                 </div>
