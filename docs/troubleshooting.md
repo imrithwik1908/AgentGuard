@@ -47,13 +47,13 @@ AgentGuard(
 
 ## `project was not found`
 
-Create the project in **Setup** first.
+Create the project in **Projects & versions** first.
 
 The SDK does not create projects automatically because project/version creation is a product-control-plane action.
 
 ## `application version was not found`
 
-Register the version in **Setup** before sending telemetry.
+Register the version in **Projects & versions** before sending telemetry.
 
 ## A Candidate Shows "Not Enough Evidence"
 

@@ -28,7 +28,7 @@ python -m pip install -e "/path/to/AgentGuard/packages/python-sdk"
 
 ## Step 1: Create A Project
 
-Open the web app and go to **Setup**.
+Open the web app and go to **Projects & versions**.
 
 Create a project:
 
@@ -76,7 +76,7 @@ Run means one complete execution of the AI app. Step means one recorded operatio
 
 ## Step 4: Create A Test Suite
 
-Go to **Test Suites**.
+Go to **Test suites**.
 
 A test suite is a set of representative cases used to check whether the AI application still behaves correctly after changes.
 

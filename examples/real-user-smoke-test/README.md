@@ -33,7 +33,7 @@ supports any OpenAI-compatible `/chat/completions` endpoint.
 
 ## 2. Create Your AgentGuard Resources
 
-Sign in to AgentGuard. In **Setup**:
+Sign in to AgentGuard. In **Projects & versions** (and **API keys** for step 4):
 
 1. Create a project named **Meeting Notes Assistant** with slug `meeting-notes-assistant`.
 2. Create version `prod-v1` with **Retrieval top-k** `3` and **Prompt profile** `strict-evidence`.
@@ -100,8 +100,8 @@ timing, provider/model metadata, and token usage when the provider returns it.
 
 ## 6. Evaluate In AgentGuard
 
-Open **Test Suites**, select **Meeting Notes Regression Suite**, choose `prod-v1` as the trusted
-baseline and `candidate-v2` as the candidate, then click **Evaluate candidate**. AgentGuard's
+Open **Test suites**, select **Meeting Notes Regression Suite**, choose `prod-v1` as the trusted
+baseline and `candidate-v2` as the candidate, then click **Compare versions**. AgentGuard's
 worker runs the configured checks, pairs the same cases across versions, classifies results, and
 derives the release recommendation from stored evidence.
 

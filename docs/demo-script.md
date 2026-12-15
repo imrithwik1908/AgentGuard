@@ -4,7 +4,7 @@ Target: 90-120 seconds.
 
 ## 1. Setup (15 seconds)
 
-Open **Setup**. Show `support-rag`, `prod-v1`, and `candidate-v2`. Point to the SDK key area: the key
+Open **Projects & versions**. Show `support-rag`, `prod-v1`, and `candidate-v2`. Then open **API keys**: the key
 authenticates application telemetry to this workspace and is shown only once.
 
 ## 2. Instrumentation (15 seconds)
@@ -15,12 +15,12 @@ timing, nested steps, evidence, errors, and model metadata.
 
 ## 3. Test Suite (15 seconds)
 
-Open **Test Suites**. Show one case's input and expected answer behavior, source, tool, and latency
+Open **Test suites**. Show one case's input and expected answer behavior, source, tool, and latency
 constraint. Say: "The developer defines success; they do not write score or release logic."
 
 ## 4. Evaluate (10 seconds)
 
-Choose `prod-v1` and `candidate-v2`. Click **Evaluate candidate**. Show queued/running per-evaluator
+Choose `prod-v1` and `candidate-v2`. Click **Compare versions**. Show queued/running per-evaluator
 progress, then allow the app to open Releases when workers finish.
 
 ## 5. Compare (20 seconds)

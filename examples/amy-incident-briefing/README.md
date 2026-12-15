@@ -15,7 +15,7 @@ python -m pip install packages/python-sdk
 export AGENTGUARD_BASE_URL=https://agentguard-api-7evp.onrender.com
 export AGENTGUARD_API_KEY='ag_...'
 export AGENTGUARD_PROJECT=incident-briefing-assistant
-export AGENTGUARD_PROJECT_ID='<project UUID from Setup>'
+export AGENTGUARD_PROJECT_ID='<project UUID from the project page URL>'
 export LLM_BASE_URL=https://api.openai.com/v1
 export LLM_API_KEY='<provider key>'
 export LLM_MODEL=gpt-4.1-mini
