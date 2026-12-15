@@ -31,3 +31,12 @@ def test_production_refuses_inline_evaluation_queue(monkeypatch):
         create_app()
 
     get_settings.cache_clear()
+
+
+def test_hosted_postgres_connection_strings_are_accepted():
+    from agentguard_api.core.config import Settings
+
+    settings = Settings(
+        database_url="postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=require&channel_binding=require"
+    )
+    assert settings.database_url == "postgresql+asyncpg://u:p@ep-x.us-east-2.aws.neon.tech/db?ssl=require"

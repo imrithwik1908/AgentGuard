@@ -132,3 +132,17 @@ SQLAlchemy async URL:
 ```bash
 postgresql+asyncpg://agentguard:agentguard@localhost:55432/agentguard
 ```
+
+## The hosted API stays on "Service waking up" for minutes
+
+A free Render web service normally wakes in under a minute. If it never does, the API is failing at
+startup. The Docker command runs `alembic upgrade head` first, so the usual cause is that the database
+is gone: Render's free PostgreSQL databases expire after a limited time.
+
+To move to a free database that does not expire:
+
+1. Create a free project on [Neon](https://neon.tech) and copy its connection string. You can paste it
+   as-is; `sslmode=require` and `channel_binding` are translated automatically.
+2. In Render, open `agentguard-api` → **Environment**, set `AGENTGUARD_DATABASE_URL` to that string,
+   and save. Render redeploys and the migrations create the tables.
+3. Open `/healthz` on the API; it should return `{"status":"ok"}` within a minute.
