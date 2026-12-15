@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { authErrorPath, formValue, messageFromError, safeNextPath, sessionFromTokenPair } from "@/lib/auth-form";
-import { loginAccount } from "@/lib/api";
+import { ApiRequestError, loginAccount } from "@/lib/api";
 import { setSession } from "@/lib/session";
 
 function authRedirect(request: Request, path: string) {
@@ -33,7 +33,13 @@ export async function POST(request: Request) {
   } catch (error) {
     return authRedirect(
       request,
-      authErrorPath("login", messageFromError(error, "Sign in failed. Check your email and password."), keep)
+      authErrorPath(
+        "login",
+        error instanceof ApiRequestError && error.status === 401
+          ? "That email and password don’t match an account."
+          : messageFromError(error, "Sign in failed. Check your email and password."),
+        keep
+      )
     );
   }
 

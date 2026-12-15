@@ -124,6 +124,9 @@ export default async function ReleasesPage({
   ).filter((change) => change.evidence === "observed");
   const labels = { baseline: pair?.baseline.version ?? "Baseline", candidate: pair?.candidate.version ?? "Candidate" };
   const ids = { baseline: pair?.baseline.id, candidate: pair?.candidate.id };
+  const noEvidence =
+    Boolean(comparison) &&
+    buckets.regressed.length + buckets.improved.length + buckets.unchanged.length + buckets.notComparable.length === 0;
   const clusterTotal = comparison?.failure_clusters?.reduce((total, cluster) => total + cluster.case_count, 0) ?? 0;
 
   return (
@@ -165,15 +168,20 @@ export default async function ReleasesPage({
             }
           />
 
-          {comparison && comparison.candidate.evaluation_count === 0 ? (
+          {noEvidence ? (
             <EmptyState
-              title={`${labels.candidate} has no results yet`}
-              description="Run a test suite on both versions to fill in this comparison."
-              actions={<Link href="/datasets" className="btn-dark">Run a test suite</Link>}
+              title="No paired results yet"
+              description={`AgentGuard grades the runs your app records. Run the suite’s scenarios through your app on both ${labels.baseline} and ${labels.candidate} with the SDK, then compare again.`}
+              actions={
+                <>
+                  <Link href="/docs#quickstart" className="btn-dark">How to record runs</Link>
+                  <Link href="/datasets" className="btn-secondary">Back to test suites</Link>
+                </>
+              }
             />
           ) : null}
 
-          {comparison ? (
+          {comparison && !noEvidence ? (
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="card p-6">
                 <SectionHeader
@@ -198,6 +206,7 @@ export default async function ReleasesPage({
             </div>
           ) : null}
 
+          {noEvidence ? null : (<>
           <section>
             <SectionHeader
               title={`Got worse${buckets.regressed.length ? ` (${buckets.regressed.length})` : ""}`}
@@ -263,6 +272,7 @@ export default async function ReleasesPage({
               <CompactList items={buckets.notComparable} labels={labels} ids={ids} empty="" />
             </details>
           ) : null}
+          </>)}
         </>
       )}
     </div>
