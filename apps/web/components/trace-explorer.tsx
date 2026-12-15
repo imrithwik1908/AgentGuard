@@ -14,7 +14,7 @@ import { StatusBadge } from "./status-badge";
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
+      <dt className="text-xs text-slate-500">{label}</dt>
       <dd className="mt-1 text-sm text-ink-950">{value ?? "—"}</dd>
     </div>
   );
@@ -80,7 +80,7 @@ export function TraceExplorer({
               <span className="text-xs text-slate-400">/</span>
               <span className="text-xs text-slate-500">{version?.version ?? trace.application_version_id}</span>
             </div>
-            <h1 className="mt-3 text-2xl font-semibold text-ink-950">{trace.name}</h1>
+            <h3 className="mt-3 text-xl font-bold text-ink-950">{trace.name}</h3>
             <p className="mt-1 font-mono text-xs text-slate-500">
               {trace.external_trace_id ?? trace.id}
             </p>
@@ -112,18 +112,19 @@ export function TraceExplorer({
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
         <section className="data-surface overflow-hidden">
           <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
-            <div className="grid grid-cols-[minmax(280px,0.9fr)_minmax(240px,1.1fr)] text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-[minmax(280px,0.9fr)_minmax(240px,1.1fr)] text-xs font-semibold text-slate-500">
               <div>Step hierarchy</div>
               <div>Timing waterfall</div>
             </div>
             <p className="mt-2 text-xs text-slate-500">
               Indentation shows nesting. Bar position and width show timing relative to the whole run.
             </p>
-            <div className="mt-3 grid grid-cols-4 text-[11px] text-slate-400">
+            <div className="mt-3 flex justify-between text-[11px] text-slate-400" aria-hidden="true">
               <span>0%</span>
               <span>25%</span>
               <span>50%</span>
-              <span className="text-right">100%</span>
+              <span>75%</span>
+              <span>100%</span>
             </div>
           </div>
 
@@ -211,7 +212,7 @@ function SpanDetails({ span, parent }: { span: Span; parent: Span | null }) {
             : "border-emerald-500 bg-emerald-50/70 text-emerald-950"
         )}
       >
-        <div className="text-xs font-semibold uppercase tracking-[0.18em] opacity-70">
+        <div className="text-xs font-semibold opacity-70">
           Selected step
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -256,7 +257,7 @@ function SpanDetails({ span, parent }: { span: Span; parent: Span | null }) {
 
       {evidence.length ? (
         <section className="border-l-2 border-cyan-500 bg-cyan-50/50 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="text-xs font-semibold text-slate-500">
             {span.type === "LLM" ? "Generated answer" : span.type === "RETRIEVER" ? "Retrieved sources" : "Recorded action"}
           </div>
           <div className="mt-2 space-y-2 text-sm leading-6 text-slate-700">
@@ -266,7 +267,7 @@ function SpanDetails({ span, parent }: { span: Span; parent: Span | null }) {
       ) : null}
 
       <div className="space-y-3">
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Raw step payloads</div>
+        <div className="text-xs font-semibold text-slate-500">Raw step payloads</div>
         {span.error ? (
           <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">
             <div className="font-medium">{String(span.error.type ?? "Error")}</div>
@@ -282,7 +283,7 @@ function SpanDetails({ span, parent }: { span: Span; parent: Span | null }) {
 
       <details className="border-t border-slate-100 pt-3 text-xs text-slate-500">
         <summary className="cursor-pointer font-medium">Technical step identifier</summary>
-        <div className="text-xs uppercase tracking-wide text-slate-500">Step ID</div>
+        <div className="text-xs text-slate-500">Step ID</div>
         <div className="mt-1 break-all font-mono text-xs text-slate-700">{span.id}</div>
       </details>
     </div>

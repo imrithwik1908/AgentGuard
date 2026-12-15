@@ -31,7 +31,7 @@ downloads once, runs locally on Apple Silicon, and requires no provider key.
 export AGENTGUARD_BASE_URL='https://agentguard-api-7evp.onrender.com'
 export AGENTGUARD_API_KEY='ag_...'
 export AGENTGUARD_PROJECT='vendor-risk-assistant'
-export AGENTGUARD_PROJECT_ID='<project UUID from Setup>'
+export AGENTGUARD_PROJECT_ID='<project UUID from the project page URL>'
 ```
 
 ## Import and run

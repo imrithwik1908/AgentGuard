@@ -105,7 +105,7 @@ describe("TraceExplorer", () => {
     expect(screen.getByText("answer-question")).toBeInTheDocument();
     expect(screen.getByRole("treeitem", { name: /retrieve/i })).toBeInTheDocument();
     expect(screen.getByRole("treeitem", { name: /generate/i })).toBeInTheDocument();
-    expect(screen.getAllByText("ERROR").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Error").length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole("treeitem", { name: /generate/i }));
 

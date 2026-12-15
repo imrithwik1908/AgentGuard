@@ -150,7 +150,7 @@ Open **Runs** again. You should see another run for the candidate.
 
 ## Evaluate
 
-Create a test suite in **Test Suites** or through the API with:
+Create a test suite in **Test suites** or through the API with:
 
 - input: `Can I return an opened laptop after 45 days?`
 - expected content: `not returnable`

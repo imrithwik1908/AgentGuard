@@ -84,6 +84,7 @@ class Settings(BaseSettings):
                 "postgresql+asyncpg://",
                 1,
             )
+        self.database_url = _asyncpg_compatible_query(self.database_url)
         return self
 
     @property
@@ -103,6 +104,26 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 "AGENTGUARD_EVALUATION_QUEUE_BACKEND=redis is required in production"
             )
+
+
+def _asyncpg_compatible_query(url: str) -> str:
+    """Accept connection strings copied from hosted Postgres providers (Neon, Supabase,
+    Render). They use libpq options such as sslmode=require and channel_binding, which
+    asyncpg rejects; translate sslmode to ssl and drop what asyncpg cannot use."""
+    if "?" not in url or not url.startswith("postgresql+asyncpg://"):
+        return url
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            query.append(("ssl", value))
+        elif key in {"channel_binding", "options", "target_session_attrs"}:
+            continue
+        else:
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 @lru_cache

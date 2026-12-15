@@ -106,10 +106,10 @@ Internal container networking remains `postgres:5432` and `redis:6379`.
 ## Smoke Test
 
 1. Register and log in.
-2. Create an SDK key in Setup.
+2. Create an API key on the **API keys** page.
 3. Create a project and `prod-v1` / `candidate-v2`.
 4. Run the same suite against both versions.
-5. Click **Evaluate candidate** and observe worker progress.
+5. Click **Compare versions** and observe worker progress.
 6. Open Releases and inspect regression evidence plus policy reasons.
 7. Open a candidate run and distinguish execution health from behavioral evaluation.
 

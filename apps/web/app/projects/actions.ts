@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { ApiRequestError, createProject, createVersion } from "@/lib/api";
+import { ApiRequestError, createProject, createVersion, getProject } from "@/lib/api";
 
 function messageFromError(error: unknown, fallback: string): string {
   if (error instanceof ApiRequestError) {
@@ -21,7 +21,7 @@ export async function createProjectAction(formData: FormData) {
   const description = String(formData.get("description") ?? "").trim();
 
   if (!name || !slug) {
-    redirect("/projects?project_error=Project%20name%20and%20slug%20are%20required");
+    redirect("/projects?project_error=Enter%20a%20project%20name%20and%20short%20name");
   }
 
   try {
@@ -31,6 +31,13 @@ export async function createProjectAction(formData: FormData) {
     redirect(`/projects?project_error=${message}`);
   }
   revalidatePath("/projects");
+  let projectId = "";
+  try {
+    projectId = (await getProject(slug)).id;
+  } catch {
+    redirect("/projects");
+  }
+  redirect(`/projects/${projectId}?created=1`);
 }
 
 export async function createVersionAction(projectId: string, formData: FormData) {
@@ -42,7 +49,7 @@ export async function createVersionAction(projectId: string, formData: FormData)
 
   if (!name || !version) {
     redirect(
-      `/projects/${projectId}?version_error=Version%20name%20and%20version%20are%20required`
+      `/projects/${projectId}?version_error=Enter%20a%20version%20label%20and%20a%20description`
     );
   }
 
@@ -60,4 +67,5 @@ export async function createVersionAction(projectId: string, formData: FormData)
   }
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/traces");
+  redirect(`/projects/${projectId}?version_added=${encodeURIComponent(version)}`);
 }

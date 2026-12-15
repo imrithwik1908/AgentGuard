@@ -4,7 +4,10 @@ import { ApiUnavailable } from "@/components/api-unavailable";
 import { ApplicationFlow } from "@/components/application-flow";
 import { EvaluationStatusBadge } from "@/components/evaluation-status-badge";
 import { TraceExplorer } from "@/components/trace-explorer";
-import { formatDateTime, formatScore } from "@/lib/format";
+import { LocalTime } from "@/components/local-time";
+import { PageHeader, VersionChip } from "@/components/ui";
+import { formatDuration, formatScore, humanizeSlug, plural } from "@/lib/format";
+import { traceQuestion } from "@/lib/release";
 import { ApiRequestError, getProject, getTrace, listEvaluations, listVersions } from "@/lib/api";
 import {
   explainEvaluation,
@@ -71,21 +74,12 @@ export default async function TraceDetailPage({
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) {
       return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-panel">
-          <div className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
-            Run unavailable
-          </div>
-          <h1 className="mt-2 text-xl font-semibold text-ink-950">
-            This run was not found in your workspace.
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            It may have been removed, or the link may belong to a different workspace. AgentGuard
-            does not reveal resources outside your workspace.
+        <section className="card mx-auto max-w-xl p-7">
+          <h1 className="text-xl font-extrabold tracking-tight text-ink-950">This run isn’t in your workspace</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            It may have been removed, or the link belongs to another workspace. AgentGuard never shows data from other workspaces.
           </p>
-          <Link
-            href="/traces"
-            className="mt-5 inline-flex rounded-full bg-ink-950 px-4 py-2 text-sm font-medium text-white hover:bg-ink-800"
-          >
+          <Link href="/traces" className="btn-dark mt-5">
             Back to runs
           </Link>
         </section>
@@ -113,189 +107,199 @@ export default async function TraceDetailPage({
     ? `/releases?baseline_version_id=${baselineVersionId}&candidate_version_id=${candidateVersionId}`
     : "/releases";
 
+  const sortedChecks = [...evaluations.items].sort((a, b) => Number(a.passed) - Number(b.passed));
+  const title = traceQuestion(trace) ?? humanizeSlug(trace.name);
+  const checksSummary = evaluations.items.length
+    ? failedChecks.length
+      ? `${failedChecks.length} of ${plural(evaluations.items.length, "check")} failed`
+      : `All ${plural(evaluations.items.length, "check")} passed`
+    : "Not checked yet";
+
   return (
-    <div className="space-y-5">
-      <div className="text-sm text-slate-500">
-        <Link href={comparisonRole ? releaseHref : "/traces"} className="hover:underline">
-          {comparisonRole ? "Release comparison" : "Runs"}
-        </Link>{" "}
-        / {trace.name}
-      </div>
-      <section className="border-y border-slate-200 py-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wide text-cyan-700">
-          <span>Run investigation</span>
-          {comparisonRole ? (
-            <span className={comparisonRole === "candidate" ? "rounded-full bg-amber-100 px-2 py-1 text-amber-800" : "rounded-full bg-cyan-100 px-2 py-1 text-cyan-800"}>
-              {comparisonRole} run
-            </span>
-          ) : null}
-        </div>
-        <h1 className="mt-2 text-2xl font-semibold text-ink-950">{trace.name}</h1>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
-          <span><strong className="text-ink-950">Project:</strong> {project.name}</span>
-          <span><strong className="text-ink-950">Version:</strong> {version?.version ?? trace.application_version_id}</span>
-          <span><strong className="text-ink-950">Started:</strong> {formatDateTime(trace.started_at)}</span>
-        </div>
-        {comparisonRole ? <p className="mt-2 text-sm text-slate-600">This is the {comparisonRole} run from the selected comparison.</p> : null}
-        <div className="mt-5 grid divide-y divide-slate-200 border-y border-slate-200 md:grid-cols-3 md:divide-x md:divide-y-0">
-          <div className="py-4 md:pr-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Execution</div>
-            <div className="mt-2 text-sm font-semibold text-ink-950">
-              {trace.status === "OK" ? "Completed successfully" : trace.status}
-            </div>
-          </div>
-          <div className="py-4 md:px-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Behavior</div>
-            <div className="mt-2 text-sm font-semibold text-ink-950">
-              {failedChecks.length > 0
-                ? `Failed ${failedChecks.length} evaluation${failedChecks.length === 1 ? "" : "s"}`
-                : evaluations.items.length > 0 ? "All recorded checks passed" : "Not evaluated yet"}
-            </div>
-          </div>
-          <div className="py-4 md:pl-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Likely area</div>
-            <div className="mt-2 text-sm font-semibold text-ink-950">
-              {likelyFailureArea ?? "No failure evidence yet"}
-            </div>
-            <div className="mt-1 text-xs leading-5 text-slate-500">First failed check category.</div>
-          </div>
-        </div>
-        <div className="mt-5 grid gap-5 lg:grid-cols-2 lg:divide-x lg:divide-slate-200">
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Application answer</div>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-              {answer ?? "No generated answer was recorded for this run."}
-            </p>
-          </div>
-          <div className="lg:pl-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Evidence used</div>
-            <dl className="mt-2 space-y-3 text-sm">
-              <div><dt className="font-medium text-ink-950">Retrieved sources</dt><dd className="mt-1 text-slate-600">{sources.length ? sources.join(", ") : "None recorded"}</dd></div>
-              <div><dt className="font-medium text-ink-950">Tools called</dt><dd className="mt-1 text-slate-600">{tools.length ? tools.join(", ") : "None recorded"}</dd></div>
-            </dl>
-          </div>
-        </div>
+    <div className="space-y-8">
+      <PageHeader
+        back={comparisonRole ? { href: releaseHref, label: "Back to the release comparison" } : { href: "/traces", label: "Runs" }}
+        title={title}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            {comparisonRole ? (
+              <span className={`pill ${comparisonRole === "candidate" ? "bg-accent-50 text-accent-800 ring-1 ring-accent-200" : "bg-slate-100 text-slate-700 ring-1 ring-slate-200"}`}>
+                {comparisonRole === "candidate" ? "Candidate run" : "Baseline run"}
+              </span>
+            ) : null}
+            <span>{project.name}</span>
+            <VersionChip tone="accent">{version?.version ?? "unknown version"}</VersionChip>
+            <span className="text-slate-400">·</span>
+            <LocalTime value={trace.started_at} />
+            <span className="text-slate-400">·</span>
+            <span>{formatDuration(trace.duration_ms)}</span>
+          </span>
+        }
+      />
+
+      <section className="card grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <SummaryCell
+          label="Execution"
+          value={trace.status === "OK" ? "Completed" : trace.status === "ERROR" ? "Errored" : "Unknown"}
+          tone={trace.status === "ERROR" ? "bad" : trace.status === "OK" ? "good" : "neutral"}
+          detail="Did the app run without crashing?"
+        />
+        <SummaryCell
+          label="Checks"
+          value={checksSummary}
+          tone={failedChecks.length ? "bad" : evaluations.items.length ? "good" : "neutral"}
+          detail="Did the answer and actions meet the scenario?"
+        />
+        <SummaryCell
+          label="Where to look"
+          value={likelyFailureArea ?? "Nothing failed"}
+          tone={likelyFailureArea ? "warn" : "neutral"}
+          detail={likelyFailureArea ? "Area of the first failing check" : "No failing checks on this run"}
+        />
       </section>
 
-      <section className="py-3">
+      <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
+        <section className="card p-6">
+          <h2 className="section-title">Answer</h2>
+          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-slate-800">
+            {answer ?? <span className="text-slate-500">No answer was recorded for this run.</span>}
+          </p>
+        </section>
+        <section className="card p-6">
+          <h2 className="section-title">Evidence used</h2>
+          <dl className="mt-3 space-y-4 text-sm">
+            <div>
+              <dt className="font-semibold text-slate-500">Sources retrieved</dt>
+              <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                {sources.length ? sources.map((source) => <span key={source} className="pill bg-slate-100 font-mono text-[12px] font-medium text-slate-700">{source}</span>) : <span className="text-slate-500">None recorded</span>}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-slate-500">Tools called</dt>
+              <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                {tools.length ? tools.map((tool) => <span key={tool} className="pill bg-slate-100 font-mono text-[12px] font-medium text-slate-700">{tool}</span>) : <span className="text-slate-500">None recorded</span>}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <section className="card p-6">
         <ApplicationFlow
           stages={observedApplicationFlow(trace)}
           highlightedStage={firstSupportedDifference(failedChecks)}
-          title="How this run moved through the application"
+          title="How this run moved through your app"
         />
-        <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
-          The map reflects steps recorded by the SDK. A highlighted stage is where a stored check first supports a problem; execution logs and raw payloads remain available below.
-        </p>
       </section>
 
-      <section className="border-b border-slate-200 pb-5">
-        <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-cyan-700">Checks</div>
-            <h2 className="mt-2 text-lg font-semibold text-ink-950">Did this run behave correctly?</h2>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
-              Execution health says whether the app ran. These checks say whether its answer and actions met the scenario.
-            </p>
+      <section>
+        <div className="mb-4">
+          <h2 className="section-title">Checks</h2>
+          <p className="section-lede">How this run was graded against its scenario. Failures are listed first.</p>
         </div>
         {evaluationError ? (
-          <div className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-            {evaluationError}
-          </div>
+          <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{decodeURIComponent(evaluationError)}</div>
         ) : null}
-        {evaluations.items.length > 0 ? (
-          <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
-            {evaluations.items.map((evaluation) => {
+        {sortedChecks.length > 0 ? (
+          <ul className="card divide-y divide-line overflow-hidden">
+            {sortedChecks.map((evaluation) => {
               const reasoning = explainEvaluation(evaluation);
-              const technicalDetails = (
+              const info = evaluatorInfo(evaluation.evaluator_name);
+              const technical = (
                 <details className="mt-3 text-xs text-slate-500">
-                  <summary className="cursor-pointer">Technical scoring details</summary>
-                  <div className="mt-2 space-y-2 border-l-2 border-slate-200 pl-3 leading-5">
+                  <summary className="font-semibold">Scoring rule and provenance</summary>
+                  <div className="mt-2 space-y-1.5 leading-5">
                     <div>{reasoning.calculation}</div>
                     <div>{evaluationReliability(evaluation)}</div>
-                    <dl className="space-y-1 font-mono text-[11px] text-slate-500">
-                      <div>raw score: {formatScore(evaluation.score)}</div>
-                      <div>threshold: {formatScore(evaluation.threshold)}</div>
-                      <div>evaluator: {evaluation.evaluator_name}@{evaluation.evaluator_version}</div>
-                      <div>method: {evaluation.method}</div>
-                      {evaluation.judge_model ? <div>judge model: {evaluation.judge_model}</div> : null}
-                    </dl>
+                    <div className="font-mono text-[11px]">
+                      score {formatScore(evaluation.score)} · threshold {formatScore(evaluation.threshold)} · {evaluation.evaluator_name}@{evaluation.evaluator_version} · {evaluation.method}
+                      {evaluation.judge_model ? ` · judge ${evaluation.judge_model}` : ""}
+                    </div>
                   </div>
                 </details>
               );
               return (
-              <div
-                key={evaluation.id}
-                className={`px-5 py-5 ${
-                  evaluation.passed
-                    ? "bg-white"
-                    : "bg-red-50/50"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                      {evaluatorInfo(evaluation.evaluator_name).category}
+                <li key={evaluation.id} className={`px-6 py-5 ${evaluation.passed ? "" : "bg-red-50/40"}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-500">{info.category}</div>
+                      <div className="mt-0.5 font-bold text-ink-950">{info.name}</div>
+                      <p className="mt-1 text-sm leading-6 text-slate-700">{reasoning.summary || checkMeaning(evaluation.evaluator_name, evaluation.passed)}</p>
                     </div>
-                    <div className="font-medium text-ink-950">
-                      {evaluatorInfo(evaluation.evaluator_name).name}
-                    </div>
-                    <p className="mt-1 text-sm leading-6 text-slate-700">
-                      {reasoning.summary || checkMeaning(evaluation.evaluator_name, evaluation.passed)}
-                    </p>
+                    <EvaluationStatusBadge status={evaluation.status} />
                   </div>
-                  <EvaluationStatusBadge status={evaluation.status} />
-                </div>
-                {!evaluation.passed ? (
-                  <div className="mt-4 border-l-2 border-red-300 pl-4 text-sm leading-6 text-slate-700">
-                    <div><span className="font-medium text-slate-950">Expected: </span>{evaluationExpectation(evaluation)}</div>
-                    <div className="mt-2"><span className="font-medium text-slate-950">Observed: </span>{evaluationObservation(evaluation)}</div>
-                    <div className="mt-2"><span className="font-medium text-slate-950">Why it failed: </span>{evaluationDecision(evaluation)}</div>
-                    {technicalDetails}
-                  </div>
-                ) : (
-                  <details className="mt-3 text-xs text-slate-500">
-                    <summary className="cursor-pointer font-medium text-slate-600">Why this passed</summary>
-                    <div className="mt-2 space-y-2 text-sm leading-6 text-slate-700">
-                      <div><span className="font-medium text-slate-950">Expected: </span>{evaluationExpectation(evaluation)}</div>
-                      <div><span className="font-medium text-slate-950">Observed: </span>{evaluationObservation(evaluation)}</div>
-                      {technicalDetails}
-                    </div>
-                  </details>
-                )}
-                <div className="mt-3 text-xs text-slate-400">Evaluated {formatDateTime(evaluation.created_at)}</div>
-              </div>
+                  {!evaluation.passed ? (
+                    <dl className="mt-3 grid gap-x-4 gap-y-1 rounded-lg bg-white px-4 py-3 text-sm leading-6 text-slate-700 ring-1 ring-red-100 sm:grid-cols-[7rem_1fr]">
+                      <dt className="font-semibold text-slate-500">Expected</dt><dd>{evaluationExpectation(evaluation)}</dd>
+                      <dt className="font-semibold text-slate-500">Observed</dt><dd>{evaluationObservation(evaluation)}</dd>
+                      <dt className="font-semibold text-slate-500">Why it failed</dt><dd>{evaluationDecision(evaluation)}</dd>
+                    </dl>
+                  ) : (
+                    <details className="mt-2 text-sm text-slate-600">
+                      <summary className="text-xs font-semibold text-slate-500">Why it passed</summary>
+                      <dl className="mt-2 grid gap-x-4 gap-y-1 leading-6 sm:grid-cols-[7rem_1fr]">
+                        <dt className="font-semibold text-slate-500">Expected</dt><dd>{evaluationExpectation(evaluation)}</dd>
+                        <dt className="font-semibold text-slate-500">Observed</dt><dd>{evaluationObservation(evaluation)}</dd>
+                      </dl>
+                    </details>
+                  )}
+                  {technical}
+                </li>
               );
             })}
-          </div>
+          </ul>
         ) : (
-          <p className="mt-4 text-sm text-slate-600">
-            No checks have been recorded for this run yet.
-          </p>
+          <div className="card px-6 py-5 text-sm text-slate-600">
+            This run hasn’t been checked yet. Runs started from a test suite are checked automatically.
+          </div>
         )}
       </section>
 
-      <details className="tool-panel p-4 text-sm">
-        <summary className="cursor-pointer font-medium text-slate-700">Run additional execution checks</summary>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <p className="max-w-2xl text-sm text-slate-600">Checks completion, step errors, latency, and whether enough debugging evidence was recorded. It does not judge answer correctness.</p>
-          <form action={createHealthEvaluationForTrace}>
-            <button className="rounded-lg bg-ink-900 px-4 py-2 text-sm font-medium text-white hover:bg-ink-800">Run execution checks</button>
-          </form>
-        </div>
-      </details>
-
-      <details className="tool-panel p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-ink-950">
-          View execution details
-        </summary>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          The trace is the recorded sequence of important steps inside this run. A step is one
-          recorded operation, such as retrieval, a model call, or a tool call.
-          Step color shows execution health; behavioral checks are shown above.
+      <details className="card px-6 py-4">
+        <summary className="font-bold text-ink-950">Every recorded step</summary>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+          The full timeline of this run: each retrieval, model call, and tool call with its inputs, outputs, and timing. Step colors show whether the step itself errored.
         </p>
         <div className="mt-5">
           <TraceExplorer trace={trace} project={project} version={version} />
         </div>
       </details>
+
+      <details className="card px-6 py-4 text-sm">
+        <summary className="font-bold text-ink-950">Run execution checks on this run</summary>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-xl text-sm leading-6 text-slate-600">
+            Adds checks for completion, step errors, latency, and whether enough evidence was recorded to debug. They don’t judge whether the answer was right.
+          </p>
+          <form action={createHealthEvaluationForTrace}>
+            <button className="btn-secondary">Run execution checks</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function SummaryCell({
+  label,
+  value,
+  detail,
+  tone
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone: "good" | "bad" | "warn" | "neutral";
+}) {
+  const dot = { good: "bg-emerald-500", bad: "bg-red-500", warn: "bg-amber-500", neutral: "bg-slate-300" }[tone];
+  return (
+    <div className="p-5">
+      <div className="text-[13px] font-semibold text-slate-500">{label}</div>
+      <div className="mt-1 flex items-center gap-2 text-base font-extrabold tracking-tight text-ink-950">
+        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${dot}`} />
+        {value}
+      </div>
+      <div className="mt-1 text-xs text-slate-500">{detail}</div>
     </div>
   );
 }

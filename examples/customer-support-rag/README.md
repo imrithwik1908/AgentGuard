@@ -50,7 +50,7 @@ python examples/customer-support-rag/support_agent.py \
 
 ## Run The Same Suite Against Two Versions
 
-For the most realistic AgentGuard workflow, first create/import the suite in the dashboard and copy
+For the most realistic AgentGuard workflow, first import the suite in the dashboard (Test suites → Import a test suite, paste `test_cases.json`) and copy
 its dataset ID. Running with `--dataset-id` fetches the dashboard cases and attaches each real
 AgentGuard case UUID to the trace, so backend evaluation can pair baseline and candidate evidence.
 
@@ -66,7 +66,7 @@ python examples/customer-support-rag/support_agent.py \
   --version candidate-topk-10
 ```
 
-Then open AgentGuard → Test Suites → choose baseline/candidate → Evaluate. The useful question is
+Then open AgentGuard → Test suites → choose the baseline and candidate → Compare versions. The useful question is
 not whether every answer is perfect; it is whether the candidate changed behavior in ways that are
 detectable, inspectable, and defensible from stored evidence.
 

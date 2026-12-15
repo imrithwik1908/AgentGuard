@@ -36,3 +36,35 @@ export function sessionFromTokenPair(result: AuthTokenPair) {
     workspace: result.workspace
   };
 }
+
+/** Only allow same-site paths so a crafted link cannot bounce people to another site. */
+export function safeNextPath(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/auth")) {
+    return "/";
+  }
+  return value;
+}
+
+/** Turn a workspace name into the URL-safe identifier the API expects. */
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/** Build the /auth URL for a failed attempt, keeping what the person typed (never the password). */
+export function authErrorPath(
+  mode: "login" | "register",
+  message: string,
+  keep: Record<string, string>
+): string {
+  const params = new URLSearchParams({ mode, error: message });
+  for (const [key, value] of Object.entries(keep)) {
+    if (value) params.set(key, value);
+  }
+  return `/auth?${params.toString()}`;
+}

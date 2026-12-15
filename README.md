@@ -11,9 +11,16 @@ for mature commercial observability systems.
 - Web application: [agentguard-platform.vercel.app](https://agentguard-platform.vercel.app)
 - API documentation: [agentguard-api-7evp.onrender.com/docs](https://agentguard-api-7evp.onrender.com/docs)
 
-The public frontend remains available continuously. The free hosted API may take up to a minute to
-resume after inactivity; the web application keeps users in an AgentGuard loading state while it
-wakes.
+**Try it in a minute:** open the web app, create a free account, and select **Load example
+workspace**. You get a demo project with two versions, a three-scenario test suite, and one real
+regression, so every page has something to show.
+
+The free hosted API may take up to a minute to wake up after inactivity; the web app shows a loading
+state while it does.
+
+![Overview with a blocked release](docs/images/overview.png)
+
+![A scenario that got worse, with the expected answer, the new answer, and why](docs/images/release-scenario.png)
 
 ## What Problem It Solves
 
@@ -22,9 +29,9 @@ individual cases that worked before. AgentGuard reruns representative behaviors 
 baseline and a candidate, shows exactly what changed, and derives an auditable release
 recommendation from stored evidence.
 
-The six-step product flow is:
+The five-step product flow is:
 
-**Instrument -> Run -> Evaluate -> Compare -> Diagnose -> Release**
+**Connect → Define scenarios → Compare versions → Investigate → Decide**
 
 ## Responsibilities
 
@@ -76,7 +83,7 @@ docker compose up --build
 
 Open the web app at `http://localhost:3000`, API health at `http://localhost:8000/healthz`, and
 OpenAPI at `http://localhost:8000/docs`. Register a workspace, create a project and two versions,
-then create an SDK key in **Setup**.
+then create an API key on the **API keys** page.
 
 Install the SDK from this repository:
 
@@ -134,7 +141,7 @@ errors. Provider secrets are never copied into telemetry.
 [`examples/customer-support-rag`](examples/customer-support-rag) is a 30-case support-policy RAG
 application with local document retrieval, an order-status tool, an OpenAI-compatible model path,
 and a deterministic mock-provider path. Use `prod-v1` with `top_k=4` and `candidate-v2` with
-`top_k=10`, run the same imported suite against both, then click **Evaluate candidate**.
+`top_k=10`, run the same imported suite against both, then select **Compare versions**.
 
 AgentGuard owns evaluator execution and returns paired results as:
 
@@ -195,17 +202,40 @@ This repository does not automatically download or start a model. Choose a model
 your hardware. A public cloud worker cannot reach Ollama running on a developer laptop unless a
 secure network path is deliberately configured.
 
-## Testing
+### Without Docker
+
+You need PostgreSQL, Python 3.12+ with [uv](https://docs.astral.sh/uv/), and Node 22.
 
 ```bash
-# API, including PostgreSQL integration tests
+# API (uses the in-process worker, no Redis needed)
+cd apps/api
+uv sync --extra dev
+export AGENTGUARD_DATABASE_URL=postgresql+asyncpg://agentguard:agentguard@localhost:5432/agentguard
+export AGENTGUARD_AUTH_REQUIRED=true AGENTGUARD_EMBEDDED_WORKER_ENABLED=true AGENTGUARD_DEMO_SEED_ENABLED=true
+uv run alembic upgrade head
+uv run uvicorn agentguard_api.main:app --port 8000
+
+# Web (in another terminal)
+cd apps/web
+npm ci
+AGENTGUARD_API_URL=http://localhost:8000 npm run dev
+```
+
+## Testing
+
+CI runs all of this on every push and pull request (see `.github/workflows/ci.yml`).
+
+```bash
+# API. The PostgreSQL integration tests run when this variable is set; the test
+# database is migrated automatically.
 cd apps/api
 AGENTGUARD_TEST_DATABASE_URL=postgresql+asyncpg://agentguard:agentguard@localhost:55432/agentguard \
-  PYTHONPATH=. .venv/bin/pytest -q
+  uv run pytest -q
+uv run ruff check agentguard_api tests
 
 # SDK
 cd ../../packages/python-sdk
-PYTHONPATH=. .venv/bin/pytest -q
+PYTHONPATH=. uv run --with pytest --with httpx pytest -q
 
 # Web
 cd ../../apps/web
@@ -223,10 +253,11 @@ The public Next.js frontend runs on Vercel. [`render.yaml`](render.yaml) defines
 PostgreSQL, and Redis services on Render. See [`docs/deployment.md`](docs/deployment.md) for the
 exact topology, free-demo compromise, environment variables, migrations, and smoke test.
 
-## Screenshots / Demo
+## Demo
 
 Use [`docs/demo-script.md`](docs/demo-script.md) for a focused 90-120 second product walkthrough.
-The authenticated **Load demo data** action creates workspace-isolated, idempotent comparison data.
+**Load example workspace** creates workspace-isolated, idempotent comparison data. The in-app
+**Guided tour** walks through the same five steps without signing in.
 
 ## Limitations
 

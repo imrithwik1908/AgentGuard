@@ -1,45 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ApiUnavailable } from "@/components/api-unavailable";
-import { EvaluationStatusBadge } from "@/components/evaluation-status-badge";
 import { EvaluationJobProgress } from "@/components/evaluation-job-progress";
+import { EvaluationStatusBadge } from "@/components/evaluation-status-badge";
+import { LocalTime } from "@/components/local-time";
+import { EmptyState, PageHeader, VersionChip } from "@/components/ui";
 import { getEvaluationJob, listEvaluations, listProjects, listTraces, listVersions } from "@/lib/api";
-import { formatDateTime, formatScore } from "@/lib/format";
-import {
-  evaluatorInfo,
-  implementedEvaluatorCatalog,
-  isJudgeEvaluator
-} from "@/lib/product-intelligence";
+import { formatScore, humanizeSlug, plural } from "@/lib/format";
+import { evaluatorInfo, implementedEvaluatorCatalog, isJudgeEvaluator } from "@/lib/product-intelligence";
+import { traceQuestion } from "@/lib/release";
+import type { EvaluationResult } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Check history" };
 
 const CATEGORIES = ["Answer Quality", "Retrieval", "Agent Behavior", "Operational"] as const;
-
-function scoreNumber(value: string | number | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  const numeric = typeof value === "number" ? value : Number(value);
-  return Number.isNaN(numeric) ? null : Math.max(0, Math.min(1, numeric));
-}
-
-function resultCopy(evaluationName: string, passed: boolean): string {
-  const info = evaluatorInfo(evaluationName);
-  if (info.category === "Answer Quality") {
-    return passed
-      ? "The answer met this test case expectation."
-      : "The answer missed something this test case required.";
-  }
-  if (info.category === "Retrieval") {
-    return passed
-      ? "The app retrieved acceptable supporting evidence."
-      : "The retrieved evidence may be weak, missing, or noisy.";
-  }
-  if (info.category === "Agent Behavior") {
-    return passed
-      ? "The agent followed the expected behavior path."
-      : "The agent behavior differed from the expected path.";
-  }
-  return passed
-    ? "The run is operationally usable for investigation."
-    : "The run has a reliability or instrumentation issue.";
-}
+const PAGE_SIZE = 20;
 
 export default async function EvaluationsPage({
   searchParams
@@ -50,217 +26,183 @@ export default async function EvaluationsPage({
   const jobIds = typeof query.job_ids === "string" ? query.job_ids.split(",").filter(Boolean) : [];
   const baselineVersionId = typeof query.baseline_version_id === "string" ? query.baseline_version_id : "";
   const candidateVersionId = typeof query.candidate_version_id === "string" ? query.candidate_version_id : "";
+  const show = query.show === "failed" ? "failed" : "all";
+  const page = Math.max(1, Number(typeof query.page === "string" ? query.page : 1) || 1);
+
+  if (jobIds.length) {
+    let jobs;
+    try {
+      jobs = await Promise.all(jobIds.map((jobId) => getEvaluationJob(jobId)));
+    } catch (error) {
+      return <ApiUnavailable title="Progress couldn’t be loaded" detail={error instanceof Error ? error.message : String(error)} />;
+    }
+    return (
+      <div className="mx-auto max-w-3xl py-6">
+        <EvaluationJobProgress
+          jobs={jobs}
+          releaseUrl={`/releases?baseline_version_id=${baselineVersionId}&candidate_version_id=${candidateVersionId}`}
+        />
+      </div>
+    );
+  }
+
   let evaluations;
   let projects;
   let versions;
   let traces;
   try {
     [evaluations, projects, traces] = await Promise.all([
-      listEvaluations({ limit: 100 }),
+      listEvaluations({ limit: 200 }),
       listProjects(),
-      listTraces({ limit: 100 })
+      listTraces({ limit: 200 })
     ]);
     versions = (await Promise.all(projects.map((project) => listVersions(project.id)))).flat();
   } catch (error) {
-    return (
-      <ApiUnavailable
-        title="Evaluations cannot reach the AgentGuard API"
-        detail={error instanceof Error ? error.message : String(error)}
-      />
-    );
+    return <ApiUnavailable title="Check history can’t reach the AgentGuard API" detail={error instanceof Error ? error.message : String(error)} />;
   }
 
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const versionById = new Map(versions.map((version) => [version.id, version]));
   const traceById = new Map(traces.items.map((trace) => [trace.id, trace]));
-  const implemented = implementedEvaluatorCatalog();
-  const recentEvaluations = evaluations.items.slice(0, 25);
-  const jobs = jobIds.length ? await Promise.all(jobIds.map((jobId) => getEvaluationJob(jobId))) : [];
-  const releaseUrl = `/releases?baseline_version_id=${baselineVersionId}&candidate_version_id=${candidateVersionId}`;
 
-  if (jobs.length) {
-    return (
-      <div className="mx-auto max-w-4xl space-y-5 py-8">
-        <EvaluationJobProgress jobs={jobs} releaseUrl={releaseUrl} />
-        <div className="flex flex-col divide-y divide-slate-200 border-y border-slate-200 sm:flex-row sm:divide-x sm:divide-y-0">
-          <div className="flex-1 py-4 sm:px-4 sm:first:pl-0">
-            <div className="text-xs font-semibold text-slate-400">1. RUNS</div>
-            <div className="mt-1 text-sm text-slate-700">Match each test case across both versions.</div>
-          </div>
-          <div className="flex-1 py-4 sm:px-4">
-            <div className="text-xs font-semibold text-slate-400">2. CHECKS</div>
-            <div className="mt-1 text-sm text-slate-700">Measure answers, retrieval, tools, and execution.</div>
-          </div>
-          <div className="flex-1 py-4 sm:px-4 sm:last:pr-0">
-            <div className="text-xs font-semibold text-slate-400">3. DECISION</div>
-            <div className="mt-1 text-sm text-slate-700">Open the comparison when the evidence is ready.</div>
-          </div>
-        </div>
-      </div>
-    );
+  const groups = new Map<string, EvaluationResult[]>();
+  for (const evaluation of evaluations.items) {
+    groups.set(evaluation.trace_id, [...(groups.get(evaluation.trace_id) ?? []), evaluation]);
   }
+  const runs = [...groups.entries()]
+    .map(([traceId, items]) => ({
+      traceId,
+      items: [...items].sort((a, b) => Number(a.passed) - Number(b.passed)),
+      failed: items.filter((item) => !item.passed).length,
+      latest: items.reduce((latest, item) => (item.created_at > latest ? item.created_at : latest), items[0].created_at)
+    }))
+    .sort((a, b) => (b.failed ? 1 : 0) - (a.failed ? 1 : 0) || b.latest.localeCompare(a.latest));
+  const filtered = show === "failed" ? runs.filter((run) => run.failed) : runs;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const failedRuns = runs.filter((run) => run.failed).length;
+  const pageHref = (next: number, nextShow = show) => `/evaluations?${new URLSearchParams({ ...(nextShow === "failed" ? { show: "failed" } : {}), ...(next > 1 ? { page: String(next) } : {}) }).toString()}`;
 
   return (
-    <div className="space-y-8">
-      <section className="page-intro">
-        <div className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Evaluate</div>
-        <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold text-ink-950">Evaluation history</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-              See the latest checks across your versions. Start a new comparison from Test Suites.
-            </p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Check history"
+        description="Every check AgentGuard has graded, grouped by the run it graded. Runs with failures come first."
+        actions={<Link href="/datasets" className="btn-secondary">Run a test suite</Link>}
+      />
+
+      {runs.length === 0 ? (
+        <EmptyState
+          title="No checks yet"
+          description="Checks are graded when you run a test suite on a version."
+          actions={<Link href="/datasets" className="btn-dark">Open test suites</Link>}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter runs">
+            <Link href={pageHref(1, "all")} aria-current={show === "all" ? "page" : undefined} className={`pill px-3 py-1.5 text-[13px] ring-1 ${show === "all" ? "bg-ink-950 text-white ring-ink-950" : "bg-white text-slate-700 ring-line hover:ring-slate-300"}`}>
+              All runs · {runs.length}
+            </Link>
+            <Link href={pageHref(1, "failed")} aria-current={show === "failed" ? "page" : undefined} className={`pill px-3 py-1.5 text-[13px] ring-1 ${show === "failed" ? "bg-ink-950 text-white ring-ink-950" : "bg-white text-slate-700 ring-line hover:ring-slate-300"}`}>
+              With failures · {failedRuns}
+            </Link>
           </div>
-          <Link
-            href="/releases"
-            className="rounded-full bg-ink-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-800"
-          >
-            Open release workflow
-          </Link>
-        </div>
-      </section>
 
-      <details className="data-surface px-5 py-4 sm:px-7">
-        <summary className="cursor-pointer font-medium text-slate-700">See the checks available to test suites</summary>
-        <section className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
-          {CATEGORIES.map((category) => {
-          const active = implemented.filter((item) => item.category === category);
-          return (
-            <div key={category} className="grid gap-4 py-5 md:grid-cols-[12rem_1fr]">
-              <div>
-                <div className="text-sm font-semibold text-ink-950">{category}</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">{categoryDescription(category)}</p>
-              </div>
-              <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-                {active.length > 0 ? (
-                  active.map((item, index) => (
-                    <div key={`${item.name}-${index}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-sm font-medium text-ink-950">{item.name}</div>
-                        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          {isJudgeEvaluator(item.name) ? "Judge" : "Deterministic"}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-xs leading-4 text-slate-600">{item.description}</div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
-                    No active checks in this category yet.
-                  </div>
-                )}
-              </div>
-            </div>
-            );
-          })}
-        </section>
-      </details>
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-ink-950">Recent check results</h2>
-            <p className="mt-1 text-sm text-slate-600">Latest evidence produced by your checks.</p>
-          </div>
-          <Link className="text-sm font-medium text-ink-800 hover:underline" href="/datasets">
-            Run test suites
-          </Link>
-        </div>
-
-        {recentEvaluations.length > 0 ? (
-          <div className="data-surface divide-y divide-slate-100 overflow-hidden">
-              {recentEvaluations.map((evaluation) => {
-                const info = evaluatorInfo(evaluation.evaluator_name);
-                const project = projectById.get(evaluation.project_id);
-                const version = versionById.get(evaluation.application_version_id);
-                const trace = traceById.get(evaluation.trace_id);
-                const score = scoreNumber(evaluation.score);
-                return (
-                  <div
-                    key={evaluation.id}
-                    className="relative bg-white px-5 py-5 sm:px-7"
-                  >
-                    <div className={`absolute inset-y-5 left-0 w-0.5 ${evaluation.passed ? "bg-emerald-500" : "bg-red-500"}`} />
-                    <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <EvaluationStatusBadge status={evaluation.status} />
-                        <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                          {info.category}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-base font-semibold text-ink-950">
-                        {evaluation.label ?? info.name}
-                      </h3>
-                      <p className="mt-1 text-sm leading-6 text-slate-700">
-                        {resultCopy(evaluation.evaluator_name, evaluation.passed)}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {project?.name ?? "Project"} · {version?.version ?? "Version"}
-                      </p>
-                      {score !== null && score !== 0 && score !== 1 ? (
-                        <div className="mt-3 max-w-xl">
-                          <div className="flex items-center justify-between text-xs text-slate-500">
-                            <span>Evaluation score</span>
-                            <span>{Math.round(score * 100)} / 100</span>
+          <ul className="space-y-3">
+            {visible.map((run) => {
+              const first = run.items[0];
+              const trace = traceById.get(run.traceId);
+              const version = versionById.get(first.application_version_id);
+              const project = projectById.get(first.project_id);
+              return (
+                <li key={run.traceId}>
+                  <details className={`card overflow-hidden ${run.failed ? "border-l-4 border-l-red-500" : "border-l-4 border-l-emerald-500"}`}>
+                    <summary className="list-none px-5 py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-bold text-ink-950">
+                            {traceQuestion(trace) ?? (trace ? humanizeSlug(trace.name) : first.label ?? "Run")}
                           </div>
-                          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className={`h-full rounded-full ${
-                                evaluation.passed ? "bg-emerald-500" : "bg-red-500"
-                              }`}
-                              style={{ width: `${Math.round(score * 100)}%` }}
-                            />
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span>{project?.name ?? "Project"}</span>
+                            <VersionChip>{version?.version ?? "?"}</VersionChip>
+                            <LocalTime value={run.latest} mode="relative" />
                           </div>
                         </div>
-                      ) : null}
-                      <details className="mt-2 text-xs text-slate-500">
-                        <summary className="cursor-pointer">Advanced evaluator details</summary>
-                        <dl className="mt-2 grid gap-1 rounded-xl bg-slate-50 p-3 font-mono">
-                          <div>raw score: {formatScore(evaluation.score)}</div>
-                          <div>threshold: {formatScore(evaluation.threshold)}</div>
-                          <div>evaluator: {evaluation.evaluator_name}</div>
-                          <div>
-                            version: {String(evaluation.metadata.evaluator_version ?? "n/a")}
-                          </div>
-                          <div>method: {String(evaluation.metadata.method ?? "deterministic")}</div>
-                        </dl>
-                      </details>
-                    </div>
-                    <div className="flex items-center gap-3 lg:justify-end">
-                      <div className="text-right text-xs text-slate-500">
-                        {formatDateTime(evaluation.created_at)}
+                        <span className={`pill ${run.failed ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
+                          {run.failed ? `${run.failed} of ${plural(run.items.length, "check")} failed` : `${plural(run.items.length, "check")} passed`}
+                        </span>
                       </div>
-                      <Link
-                        href={`/traces/${evaluation.trace_id}`}
-                        className="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-medium text-ink-950 hover:border-cyan-400"
-                      >
-                        {trace ? "Investigate run" : "Open run"}
-                      </Link>
+                    </summary>
+                    <ul className="divide-y divide-line border-t border-line bg-slate-50/50">
+                      {run.items.map((evaluation) => {
+                        const info = evaluatorInfo(evaluation.evaluator_name);
+                        return (
+                          <li key={evaluation.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-ink-950">{evaluation.label ?? info.name}</div>
+                              <div className="text-xs text-slate-500">
+                                {info.category} · score {formatScore(evaluation.score)} vs threshold {formatScore(evaluation.threshold)}
+                              </div>
+                            </div>
+                            <EvaluationStatusBadge status={evaluation.status} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="border-t border-line px-5 py-3">
+                      <Link href={`/traces/${run.traceId}`} className="link text-sm">Open this run</Link>
                     </div>
-                  </div>
-                  </div>
-                );
-              })}
-            {evaluations.items.length > recentEvaluations.length ? (
-              <p className="border-t border-slate-100 px-5 py-4 text-center text-xs text-slate-500">
-                Showing the 25 most recent results.
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          <div className="data-surface p-5 text-sm text-slate-600">
-            No check results yet. Create a test suite and run cases against a version.
-          </div>
-        )}
-      </section>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+
+          {pageCount > 1 ? (
+            <nav aria-label="Pages" className="flex items-center justify-between text-sm">
+              {page > 1 ? <Link href={pageHref(page - 1)} className="btn-secondary btn-sm">Newer</Link> : <span />}
+              <span className="text-slate-500">Page {page} of {pageCount}</span>
+              {page < pageCount ? <Link href={pageHref(page + 1)} className="btn-secondary btn-sm">Older</Link> : <span />}
+            </nav>
+          ) : null}
+        </>
+      )}
+
+      <details className="card px-6 py-4">
+        <summary className="font-bold text-ink-950">What AgentGuard can check</summary>
+        <div className="mt-4 divide-y divide-line">
+          {CATEGORIES.map((category) => {
+            const active = implementedEvaluatorCatalog().filter((item) => item.category === category);
+            return (
+              <div key={category} className="grid gap-4 py-4 md:grid-cols-[11rem_1fr]">
+                <div>
+                  <div className="text-sm font-bold text-ink-950">{category}</div>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{categoryDescription(category)}</p>
+                </div>
+                <ul className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+                  {active.map((item, index) => (
+                    <li key={`${item.name}-${index}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-ink-950">{item.name}</span>
+                        <span className="pill bg-slate-100 text-[11px] text-slate-600">{isJudgeEvaluator(item.name) ? "AI judge" : "Rule-based"}</span>
+                      </div>
+                      <div className="mt-0.5 text-xs leading-5 text-slate-600">{item.description}</div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </details>
     </div>
   );
 }
 
 function categoryDescription(category: (typeof CATEGORIES)[number]) {
-  if (category === "Answer Quality") return "Checks whether the application answered correctly enough for the case.";
-  if (category === "Retrieval") return "Checks whether the application found useful evidence before answering.";
-  if (category === "Agent Behavior") return "Checks tools, actions, routing, and guardrail-sensitive behavior.";
-  return "Checks runtime behavior such as errors, latency, and inspectable evidence.";
+  if (category === "Answer Quality") return "Did the app answer correctly for this case?";
+  if (category === "Retrieval") return "Did it find the right evidence before answering?";
+  if (category === "Agent Behavior") return "Did it call the right tools and avoid forbidden ones?";
+  return "Did it run without errors, within budget, with enough evidence to debug?";
 }

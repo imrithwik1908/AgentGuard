@@ -6,9 +6,9 @@ It answers one product question:
 
 > I changed something in my AI application. Did it get better or worse, what regressed, why, and should I ship it?
 
-AgentGuard is organized around six steps:
+AgentGuard is organized around five steps:
 
-**Instrument -> Run -> Evaluate -> Compare -> Diagnose -> Release**
+**Connect → Define scenarios → Compare versions → Investigate → Decide**
 
 ## Start Here
 

@@ -1,186 +1,123 @@
 # Web App Guide
 
-The AgentGuard web app is the control plane and decision interface.
+The web app answers one question: **I changed my AI app. Did anything get worse, and is it safe to ship?**
 
-It is not just a dashboard for SDK traces.
+The sidebar follows that workflow:
+
+| Group | Page | What it is for |
+| --- | --- | --- |
+| Decide | **Overview** | The current release decision for your newest pair of versions, and where to look first. |
+| Decide | **Releases** | Compare any baseline with any candidate, scenario by scenario. |
+| Test | **Test suites** | The scenarios your app must keep handling well. Import, run, and compare. |
+| Test | **Check history** | Every graded check, grouped by the run it graded, failures first. |
+| Investigate | **Runs** | Every recorded execution of your app, with its answer, checks, and steps. |
+| Set up | **Projects & versions** | Your apps, and the versions of each you want to compare. |
+| Set up | **API keys** | Keys the Python SDK uses to send runs to your workspace. |
+| Learn | **Docs**, **Guided tour** | SDK quickstart and a five-step walkthrough. |
+
+The fastest way to see every page filled in is **Load example workspace** on the Overview of a new
+workspace. It adds a demo project with two versions, a three-scenario suite, and one real regression.
 
 ## Overview
 
-Purpose:
+A new workspace shows a getting-started checklist (project and versions, API key, test suite,
+comparison) that ticks itself off as you go, next to the one-click example workspace.
 
-> What is happening with my current candidate?
+Once two versions of a project have results, Overview shows:
 
-Use Overview to see:
+- **The release gate**: the verdict (safe to ship, needs a closer look, or don't ship) and one bar
+  showing how every paired scenario moved: got worse, missing evidence, unchanged, got better.
+- **Start here**: the scenarios that changed, linked straight to the run to inspect.
+- **What changed in the app**: settings that differ between the two versions.
+- **How the candidate runs**: the components AgentGuard reconstructed from recorded steps, with the
+  stage the first failing check points to highlighted.
 
-- candidate status;
-- regression count;
-- improvement count;
-- evaluation coverage;
-- one recommended next action.
+## Projects & versions
 
-Avoid treating this page as a raw telemetry dashboard. It should answer whether the candidate needs attention.
+A project is one AI app. A version is one build of it you want to compare, for example a new prompt,
+model, or retriever setting. The project's **short name** and the **version label** are what the SDK
+uses to tag runs:
 
-Recommended user action:
+```python
+AgentGuard(project="support-agent", version="candidate-v2", ...)
+```
 
-- If there are regressions, click **Review regressions**.
-- If there is not enough evidence, run the test suite against both versions.
-- If there are no regressions, open **Releases** to review the final decision.
+When you register a version you can also record its retrieval top-k, prompt profile, and git commit,
+so Releases can show what changed.
 
-## Setup
+## API keys
 
-Purpose:
+Create one key per place your app runs (laptop, staging, CI). The full key is shown once, with a
+ready-to-paste `export AGENTGUARD_API_KEY=...` line. This page also shows whether answer meaning is
+judged by an AI model or only rule-based checks are active.
 
-> What AI application and versions am I testing?
+## Test suites
 
-Use Setup to create:
+A test suite is a list of scenarios. Each scenario has the input your app receives and at least one
+thing to check:
 
-- projects;
-- application versions.
-
-Project means one AI application. Version means one behavior snapshot.
-
-Typical setup:
-
-1. Create project.
-2. Register baseline version.
-3. Register candidate version.
-4. Install SDK in the AI application.
-5. Send the first run.
-
-## Test Suites
-
-Purpose:
-
-> What behavior should my AI application preserve?
-
-Use Test Suites to manage representative cases.
-
-Current supported case fields include:
-
-- input;
-- expected substring/content or output;
-- semantic requirement;
-- expected semantic answer;
-- expected retrieved source;
-- expected tool;
-- forbidden tool/action;
-- JSON Schema;
-- latency constraint;
-- critical-case marker;
-- explicit evaluator list.
-
-Good test-suite cases are:
-
-- representative of real user behavior;
-- tied to an expected behavior;
-- stable enough to run repeatedly;
-- important enough to block a bad release.
-
-Examples:
-
-| AI application | Useful test case |
+| Field | Check it enables |
 | --- | --- |
-| Support bot | Refund policy question |
-| RAG research assistant | Question requiring a specific source |
-| Tool-using agent | Case requiring the correct tool call |
-| Structured-output app | Case requiring valid JSON schema |
+| `expected_substring` / `expected_output` | Answer content |
+| `required_document` / `required_sources` | The right source was retrieved |
+| `expected_tool` / `expected_tools` | The right tool was called |
+| `forbidden_tools` | A tool that must not be called |
+| `latency_budget_ms` | The run finished in time |
+| `semantic_requirement` | Answer meaning (needs an AI judge) |
+| `json_schema` | Structured output is valid |
 
-## Evaluations
+Ways to add a suite:
 
-Purpose:
+- **Import a test suite**: paste JSON. A list of cases in the format of the example apps'
+  `test_cases.json` works as-is.
+- **Add the starter suite**: three example scenarios, useful for a first run.
+- The REST API (`POST /api/v1/datasets`), see [API reference](api-reference.md).
 
-> What checks ran, and how did my application perform?
-
-Evaluations are evidence. They are usually not the primary user journey.
-
-Current categories:
-
-- Answer Quality;
-- Retrieval;
-- Agent Behavior;
-- Operational.
-
-Deterministic checks run without a model. Semantic correctness, groundedness, retrieval relevance,
-and tool selection run when a judge provider is configured. The page states which mode is active.
+To compare, pick a **baseline (trusted)** and a **candidate (new)** and select **Compare versions**.
+A progress page shows the three stages (run every scenario on both versions, grade each answer,
+build the decision) and opens the release comparison when it finishes.
 
 ## Releases
 
-Purpose:
+Pick a baseline and a candidate from the same project. The page shows, in order:
 
-> Should I ship this candidate?
+1. The release gate and the policy's reasons in plain language.
+2. **Pass rate** for both versions. If one scenario got better and another got worse, the average
+   can stay flat. The page points that out, because the decision looks at scenarios, not averages.
+3. **What changed in the app**.
+4. **Got worse**: each scenario with what was expected, what the candidate answered, and why it
+   counts as worse. **Evidence side by side** opens the answers, sources, tools, every check, where
+   in the app it happened, and how each check was scored.
+5. Collapsed lists: failures that look alike, got better, unchanged, and missing evidence.
 
-This page compares one baseline version against one candidate version.
+Result types:
 
-The comparison unit is one behavioral test case across two versions.
+- **Got worse**: a check that passed with the baseline fails with the candidate.
+- **Got better**: the reverse.
+- **Unchanged**: same results within tolerance.
+- **Missing evidence**: one version has no result for the scenario. This is not a regression.
 
-Results:
+## Runs and run detail
 
-- Regressed: candidate became worse.
-- Improved: candidate became better.
-- Unchanged: no meaningful difference.
-- Not comparable: one side is missing evidence.
+Runs lists every execution. Filters (search, project, version, outcome, date range) apply as soon as
+you change them.
 
-Release states:
+A run page leads with three answers: did the app run (execution), did it behave (checks), and where to
+look (the area of the first failing check). Then it shows the answer, the sources and tools it used,
+the path the run took through your app, and every check with expected / observed / why. The full step
+timeline and raw payloads are under **Every recorded step**.
 
-- Safe to ship.
-- Block: regressions detected.
-- Block: runtime failures.
-- Not enough evidence to decide.
-- Not evaluated yet.
+## Check history
 
-Interpretation:
+Every graded check, grouped by run, with runs that have failures first. Use **With failures** to see
+only those. **What AgentGuard can check** lists every available check and whether it is rule-based
+or uses an AI judge.
 
-- A regression is not just a failed run. It is a paired comparison where the candidate became worse than the baseline.
-- Not comparable does not mean failure. It means one side is missing evidence.
-- Runtime failures are operational blockers even before answer quality is considered.
+## A first session, start to finish
 
-## Runs
-
-Purpose:
-
-> What happened inside one execution?
-
-Runs are primarily for investigation.
-
-Use Runs after:
-
-- a regression appears;
-- a runtime failure appears;
-- you need to inspect retrieval/model/tool behavior.
-
-The run page first shows:
-
-- what failed;
-- which checks found evidence;
-- likely failure area when supported.
-
-The trace waterfall and step hierarchy are behind **View execution details** because they are advanced debugging evidence.
-
-Use run investigation to answer:
-
-- Did the application retrieve the right context?
-- Did the model produce the expected answer?
-- Did a tool fail?
-- Did latency or runtime errors explain the release blocker?
-- Is there enough input/output evidence to debug the issue?
-
-## Docs
-
-Purpose:
-
-> How do I connect my application and understand the product?
-
-Docs include SDK quickstart, product concepts, publishing status, and local workflow.
-
-## Recommended First Demo
-
-For a realistic evaluation flow:
-
-1. Open **Setup** and create a project.
-2. Register `production-v1`.
-3. Register `candidate-v2`.
-4. Instrument a small AI app with the SDK.
-5. Create a test suite with one high-signal behavior.
-6. Run the behavior against both versions.
-7. Open **Releases** and compare baseline against candidate.
-8. Investigate one failed run.
+1. In **Projects & versions**, add your app and register `prod-v1` and `candidate-v2`.
+2. In **API keys**, create a key and export it.
+3. Wrap your app's request handler with the SDK ([quickstart](getting-started.md)).
+4. In **Test suites**, import your scenarios.
+5. Select **Compare versions**.
+6. Read the verdict on **Releases**, open each scenario that got worse, and follow it to the run.

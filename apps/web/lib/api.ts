@@ -38,7 +38,12 @@ function normalizeApiUrl(value: string): string {
   return /^https?:\/\//.test(value) ? value : `http://${value}`;
 }
 
-const API_URL = normalizeApiUrl(process.env.AGENTGUARD_API_URL ?? "http://localhost:8000");
+// Deployed builds (Vercel previews included) fall back to the hosted API when no
+// address is configured, so preview links work without extra setup.
+const HOSTED_API_URL = "https://agentguard-api-7evp.onrender.com";
+const API_URL = normalizeApiUrl(
+  process.env.AGENTGUARD_API_URL ?? (process.env.VERCEL ? HOSTED_API_URL : "http://localhost:8000")
+);
 const REQUEST_TIMEOUT_MS = requestTimeoutMs(process.env.AGENTGUARD_REQUEST_TIMEOUT_MS);
 const COLD_START_RETRY_DELAY_MS = 1_250;
 
@@ -129,6 +134,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return (await response.json()) as T;
+}
+
+/**
+ * The free hosted API sleeps when idle and answers 502/503 for up to a minute while
+ * it wakes. Before a sign-in or sign-up (which must not be retried blindly), wait for
+ * it to be healthy so the person sees a short delay instead of an error.
+ */
+export async function wakeApi(maxWaitMs = 40_000): Promise<void> {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${API_URL}/healthz`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (response.ok) return;
+    } catch {
+      // Not reachable yet; keep waiting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
 }
 
 export async function registerAccount(input: {
@@ -366,6 +389,7 @@ export async function createDataset(input: {
     expected_substring?: string;
     expectations?: Record<string, unknown>;
     evaluators?: string[];
+    metadata?: Record<string, unknown>;
   }>;
 }): Promise<Dataset> {
   return request<Dataset>("/api/v1/datasets", {
@@ -399,6 +423,14 @@ export async function runDatasetCase(caseId: string, versionId: string): Promise
   return request<DatasetCaseRun>(`/api/v1/datasets/cases/${caseId}/run`, {
     method: "POST",
     body: JSON.stringify({ application_version_id: versionId })
+  });
+}
+
+/** Seed example data using an explicit access token (for a session created in this same request). */
+export async function seedDemoWithToken(accessToken: string): Promise<DemoSeedResult> {
+  return request<DemoSeedResult>("/api/v1/demo/seed", {
+    method: "POST",
+    headers: { authorization: `Bearer ${accessToken}` }
   });
 }
 

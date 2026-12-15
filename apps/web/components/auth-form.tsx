@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function AuthForm({
   action,
@@ -12,10 +12,18 @@ export function AuthForm({
   action: string;
   idleLabel: string;
   pendingLabel: string;
-  tone: "dark" | "cyan";
+  tone: "dark" | "cyan" | "ghost";
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
+
+  // Coming back with the browser's Back button restores the page from cache;
+  // don't leave the button stuck on "Signing in…".
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => event.persisted && setPending(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (pending) {
@@ -31,18 +39,16 @@ export function AuthForm({
       <button
         aria-busy={pending}
         disabled={pending}
-        className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-wait disabled:opacity-80 ${
-          tone === "cyan" ? "bg-cyan-700 hover:bg-cyan-800" : "bg-ink-950 hover:bg-slate-800"
-        }`}
+        className={`${tone === "cyan" ? "btn-primary" : tone === "ghost" ? "btn-secondary" : "btn-dark"} w-full py-3 disabled:cursor-wait disabled:opacity-80`}
       >
         {pending ? (
-          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+          <span aria-hidden="true" className={`h-4 w-4 animate-spin rounded-full border-2 ${tone === "ghost" ? "border-slate-300 border-t-ink-950" : "border-white/35 border-t-white"}`} />
         ) : null}
         {pending ? pendingLabel : idleLabel}
       </button>
       {pending ? (
         <p className="text-center text-xs text-slate-500" role="status">
-          Connecting securely. The first request after inactivity can take a few seconds.
+          Connecting securely. The first request after inactivity can take up to a minute while the server wakes up.
         </p>
       ) : null}
     </form>

@@ -27,10 +27,6 @@ async def api_client(monkeypatch):
     monkeypatch.setenv("AGENTGUARD_DATABASE_URL", os.environ["AGENTGUARD_TEST_DATABASE_URL"])
     get_settings.cache_clear()
 
-    from agentguard_api.db import session as db_session
-
-    await db_session.engine.dispose()
-
     from agentguard_api.main import create_app
 
     transport = httpx.ASGITransport(app=create_app())
@@ -366,7 +362,7 @@ async def test_release_policy_requires_evidence_and_blocks_runtime_and_critical_
     assert missing_evidence.status_code == 200, missing_evidence.text
     assert missing_evidence.json()["decision"] == "REVIEW"
     assert any(
-        "Required evaluator evidence is missing" in reason
+        "Required checks have no results" in reason
         for reason in missing_evidence.json()["reasons"]
     )
 
@@ -427,5 +423,5 @@ async def test_release_policy_requires_evidence_and_blocks_runtime_and_critical_
     assert decision["decision"] == "BLOCK"
     assert decision["runtime_failure_count"] == 1
     assert decision["critical_regression_count"] == 1
-    assert any("runtime-success" in reason for reason in decision["reasons"])
-    assert any("critical test case" in reason for reason in decision["reasons"])
+    assert any("runtime error" in reason for reason in decision["reasons"])
+    assert any("critical scenario" in reason for reason in decision["reasons"])

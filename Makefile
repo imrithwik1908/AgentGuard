@@ -1,7 +1,7 @@
 .PHONY: api-test sdk-test demo-test web-test test lint reset-db migrate demo-success demo-failure
 
 api-test:
-	cd apps/api && PYTHONPATH=. python -m pytest
+	cd apps/api && uv run pytest
 
 sdk-test:
 	cd packages/python-sdk && PYTHONPATH=. python -m pytest

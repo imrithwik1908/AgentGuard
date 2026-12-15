@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ApiRequestError, createDataset, orchestrateEvaluation, runDatasetCase } from "@/lib/api";
+import { parseSuite } from "@/lib/suite-import";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
@@ -21,7 +22,7 @@ export async function createDemoDatasetAction(formData: FormData) {
   try {
     await createDataset({
       project_id: projectId,
-      name: "AgentGuard Starter Suite",
+      name: "Starter suite",
       slug: `agentguard-starter-${Date.now()}`,
       description: "Example behaviors for verifying an instrumented AgentGuard application.",
       cases: [
@@ -48,6 +49,32 @@ export async function createDemoDatasetAction(formData: FormData) {
 
   revalidatePath("/datasets");
   redirect("/datasets");
+}
+
+export async function importSuiteAction(formData: FormData) {
+  const projectId = String(formData.get("project_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const text = String(formData.get("cases_json") ?? "").trim();
+  if (!projectId || !text) {
+    redirect("/datasets?import=1&dataset_error=Choose a project and paste your cases to import a suite");
+  }
+
+  try {
+    const suite = parseSuite(text);
+    const suiteName = name || suite.name || "Imported test suite";
+    await createDataset({
+      project_id: projectId,
+      name: suiteName,
+      slug: `${suiteName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "suite"}-${Date.now().toString(36)}`,
+      description: suite.description,
+      cases: suite.cases
+    });
+  } catch (error) {
+    redirect(`/datasets?import=1&dataset_error=${errorMessage(error)}`);
+  }
+
+  revalidatePath("/datasets");
+  redirect("/datasets?imported=1");
 }
 
 export async function runDatasetCaseAction(formData: FormData) {

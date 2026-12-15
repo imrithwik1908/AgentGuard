@@ -16,7 +16,7 @@ a reusable test suite.
 The product flow is:
 
 ```text
-Instrument -> Run -> Evaluate -> Compare -> Diagnose -> Release
+Connect → Define scenarios → Compare versions → Investigate → Decide
 ```
 
 The user defines what success means. AgentGuard executes and stores the checks, pairs the same
@@ -108,7 +108,7 @@ scored. The included repository demos provide runners for their sample applicati
 
 ### 4. Start evaluation
 
-When the user clicks **Evaluate candidate**, the backend creates evaluation jobs for the selected
+When the user clicks **Compare versions**, the backend creates evaluation jobs for the selected
 suite, baseline, candidate, and evaluator set. The API returns without waiting for every case.
 
 ```text

@@ -26,11 +26,11 @@ export function JsonViewer({
   }
 
   return (
-    <details open={defaultOpen} className="rounded-2xl border border-slate-200 bg-slate-50">
-      <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-slate-600">
+    <details open={defaultOpen} className="rounded-xl border border-line bg-slate-50">
+      <summary className="select-none px-3 py-2 text-xs font-semibold text-slate-600">
         {label} · {typeLabel(value)}
       </summary>
-      <pre className="border-t border-slate-200 p-3 text-xs leading-5 text-ink-900">
+      <pre className="max-h-96 overflow-auto border-t border-slate-200 p-3 font-mono text-xs leading-5 text-ink-900">
         {JSON.stringify(value, null, 2)}
       </pre>
     </details>

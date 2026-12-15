@@ -22,6 +22,8 @@ from agentguard_api.schemas.account import (
     WorkspaceCreate,
     WorkspaceRead,
 )
+from agentguard_api.services.errors import AuthenticationError
+from agentguard_api.services.login_throttle import login_throttle
 from agentguard_api.services.security import (
     AuthContext,
     assert_workspace_access,
@@ -59,7 +61,14 @@ async def login(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ):
-    return await login_user(session, payload, settings)
+    login_throttle.check(payload.email)
+    try:
+        tokens = await login_user(session, payload, settings)
+    except AuthenticationError:
+        login_throttle.record_failure(payload.email)
+        raise
+    login_throttle.reset(payload.email)
+    return tokens
 
 
 @router.post("/auth/refresh", response_model=TokenPair)
