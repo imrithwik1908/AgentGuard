@@ -36,3 +36,8 @@ class ValidationError(AgentGuardError):
 class JudgeUnavailableError(AgentGuardError):
     status_code = 503
     code = "judge_unavailable"
+
+
+class RateLimitError(AgentGuardError):
+    status_code = 429
+    code = "too_many_attempts"

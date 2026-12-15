@@ -33,10 +33,6 @@ async def auth_client(monkeypatch):
     monkeypatch.setenv("AGENTGUARD_DEMO_SEED_ENABLED", "true")
     get_settings.cache_clear()
 
-    from agentguard_api.db import session as db_session
-
-    await db_session.engine.dispose()
-
     from agentguard_api.main import create_app
 
     transport = httpx.ASGITransport(app=create_app())

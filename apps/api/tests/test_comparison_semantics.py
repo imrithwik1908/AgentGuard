@@ -27,10 +27,6 @@ async def api_client(monkeypatch):
     monkeypatch.setenv("AGENTGUARD_DATABASE_URL", os.environ["AGENTGUARD_TEST_DATABASE_URL"])
     get_settings.cache_clear()
 
-    from agentguard_api.db import session as db_session
-
-    await db_session.engine.dispose()
-
     from agentguard_api.main import create_app
 
     transport = httpx.ASGITransport(app=create_app())
