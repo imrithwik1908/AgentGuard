@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { authErrorPath, formValue, messageFromError, safeNextPath, sessionFromTokenPair } from "@/lib/auth-form";
-import { ApiRequestError, loginAccount } from "@/lib/api";
+import { ApiRequestError, loginAccount, wakeApi } from "@/lib/api";
 import { setSession } from "@/lib/session";
 
 function authRedirect(request: Request, path: string) {
@@ -12,6 +12,7 @@ function authRedirect(request: Request, path: string) {
 }
 
 export async function POST(request: Request) {
+  await wakeApi();
   const formData = await request.formData();
   const email = formValue(formData, "email");
   const password = formValue(formData, "password");
@@ -45,3 +46,6 @@ export async function POST(request: Request) {
 
   return authRedirect(request, next);
 }
+
+// Waking the free hosted API can take most of a minute.
+export const maxDuration = 60;

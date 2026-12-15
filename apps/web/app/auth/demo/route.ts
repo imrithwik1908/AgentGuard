@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
-import { registerAccount, seedDemoWithToken } from "@/lib/api";
+import { registerAccount, seedDemoWithToken, wakeApi } from "@/lib/api";
 import { authErrorPath, messageFromError, sessionFromTokenPair } from "@/lib/auth-form";
 import { setSession } from "@/lib/session";
 
@@ -19,6 +19,7 @@ function redirectTo(request: Request, path: string) {
  * or share a password, and demo visitors never see each other's data.
  */
 export async function POST(request: Request) {
+  await wakeApi();
   const id = randomBytes(5).toString("hex");
   try {
     const tokens = await registerAccount({
@@ -40,3 +41,6 @@ export async function POST(request: Request) {
   }
   return redirectTo(request, "/?welcome=demo");
 }
+
+// Waking the free hosted API can take most of a minute.
+export const maxDuration = 60;

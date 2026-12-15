@@ -20,7 +20,9 @@ interface StoredSession {
 }
 
 function apiUrl(): string {
-  const value = process.env.AGENTGUARD_API_URL ?? "http://localhost:8000";
+  const value =
+    process.env.AGENTGUARD_API_URL ??
+    (process.env.VERCEL ? "https://agentguard-api-7evp.onrender.com" : "http://localhost:8000");
   return /^https?:\/\//.test(value) ? value : `http://${value}`;
 }
 

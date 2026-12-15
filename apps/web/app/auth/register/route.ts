@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { randomBytes } from "node:crypto";
 
-import { ApiRequestError, registerAccount } from "@/lib/api";
+import { ApiRequestError, registerAccount, wakeApi } from "@/lib/api";
 import { authErrorPath, formValue, messageFromError, sessionFromTokenPair, slugify } from "@/lib/auth-form";
 import { setSession } from "@/lib/session";
 
@@ -14,6 +14,7 @@ function authRedirect(request: Request, path: string) {
 }
 
 export async function POST(request: Request) {
+  await wakeApi();
   const formData = await request.formData();
   const workspaceName = formValue(formData, "workspace_name");
   const workspaceSlug = slugify(formValue(formData, "workspace_slug") || workspaceName);
@@ -59,3 +60,6 @@ export async function POST(request: Request) {
 
   return authRedirect(request, "/?welcome=new");
 }
+
+// Waking the free hosted API can take most of a minute.
+export const maxDuration = 60;
