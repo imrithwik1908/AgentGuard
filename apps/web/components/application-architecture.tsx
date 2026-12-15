@@ -59,7 +59,7 @@ export function ApplicationArchitecture({
             return (
               <div key={layer.id} className="flex items-center gap-2">
                 <div
-                  className={`w-44 rounded-xl border p-3 ${
+                  className={`w-40 rounded-xl border p-3 ${
                     highlighted ? "border-amber-400 bg-amber-50/60 ring-4 ring-amber-100" : "border-line bg-slate-50/60"
                   }`}
                 >

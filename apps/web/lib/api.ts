@@ -403,6 +403,14 @@ export async function runDatasetCase(caseId: string, versionId: string): Promise
   });
 }
 
+/** Seed example data using an explicit access token (for a session created in this same request). */
+export async function seedDemoWithToken(accessToken: string): Promise<DemoSeedResult> {
+  return request<DemoSeedResult>("/api/v1/demo/seed", {
+    method: "POST",
+    headers: { authorization: `Bearer ${accessToken}` }
+  });
+}
+
 export async function seedDemo(): Promise<DemoSeedResult> {
   return request<DemoSeedResult>("/api/v1/demo/seed", { method: "POST" });
 }

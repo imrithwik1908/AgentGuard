@@ -36,6 +36,7 @@ export default async function HomePage({
 }) {
   const query = await searchParams;
   const demoError = typeof query.demo_error === "string" ? query.demo_error : "";
+  const welcome = query.welcome === "demo" ? "demo" : query.welcome === "new" ? "new" : null;
 
   let projects;
   let versions;
@@ -85,6 +86,7 @@ export default async function HomePage({
   if (!pair || !hasEvidence) {
     return (
       <GettingStarted
+        welcome={welcome === "new"}
         demoError={demoError}
         steps={{
           project: projects.length > 0,
@@ -104,6 +106,11 @@ export default async function HomePage({
   return (
     <div className="space-y-10">
       {demoError ? <Notice title="The example workspace could not be loaded">{decodeURIComponent(demoError)}</Notice> : null}
+      {welcome === "demo" ? (
+        <Notice tone="info" title="Welcome to your demo workspace">
+          Everything here is example data in a workspace only you can see. Start with the verdict below, then open the scenario that got worse. To keep your own work, <Link href="/auth?mode=register" className="link">create an account</Link> after logging out.
+        </Notice>
+      ) : null}
 
       <ReleaseGate
         tone={verdict.tone}
@@ -239,9 +246,11 @@ function ScenarioList({
 }
 
 function GettingStarted({
+  welcome,
   demoError,
   steps
 }: {
+  welcome: boolean;
   demoError: string;
   steps: { project: boolean; versions: boolean; apiKey: boolean; suite: boolean; evaluated: boolean };
 }) {
@@ -280,6 +289,7 @@ function GettingStarted({
   return (
     <div className="space-y-8">
       {demoError ? <Notice title="The example workspace could not be loaded">{decodeURIComponent(demoError)}</Notice> : null}
+      {welcome ? <Notice tone="success" title="Your workspace is ready">Pick how you want to start: explore example data, or connect your own app step by step.</Notice> : null}
       <header>
         <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight text-ink-950 sm:text-[2.5rem]">
           Know if your AI app got worse before you ship it

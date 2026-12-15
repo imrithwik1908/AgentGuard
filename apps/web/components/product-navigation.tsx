@@ -99,7 +99,7 @@ export function ProductNavigation({
     <nav aria-label="Primary navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
       {groups.map((group) => (
         <div key={group.label}>
-          <div className="px-3 pb-1.5 text-[11px] font-semibold text-slate-400">{group.label}</div>
+          <div className="px-3 pb-1.5 text-[11px] font-semibold text-slate-500">{group.label}</div>
           <ul className="space-y-0.5">
             {group.items.map((item) => {
               const active = isActive(pathname, item.href);
@@ -111,11 +111,11 @@ export function ProductNavigation({
                     aria-current={active ? "page" : undefined}
                     className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                       active
-                        ? "bg-white text-ink-950 shadow-[0_1px_2px_rgb(18_20_29/0.08),0_0_0_1px_rgb(227_229_238)]"
-                        : "text-slate-600 hover:bg-white/70 hover:text-ink-950"
+                        ? "bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
+                        : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
                     }`}
                   >
-                    <span className={active ? "text-accent-600" : "text-slate-400 group-hover:text-slate-600"}>
+                    <span className={active ? "text-accent-300" : "text-slate-500 group-hover:text-slate-300"}>
                       <NavIcon name={item.icon} />
                     </span>
                     {item.label}
@@ -130,18 +130,18 @@ export function ProductNavigation({
   );
 
   const account = (
-    <div className="border-t border-line px-4 py-4">
+    <div className="border-t border-white/10 px-4 py-4">
       <div className="flex items-center gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-100 text-sm font-bold text-accent-800">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent-400 to-accent-700 text-sm font-bold text-white">
           {(workspaceName || "?").charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-ink-950">{workspaceName}</div>
-          <div className="truncate text-xs text-slate-500">{email}</div>
+          <div className="truncate text-sm font-semibold text-white">{workspaceName}</div>
+          <div className="truncate text-xs text-slate-400">{email}</div>
         </div>
       </div>
       <form action={logoutAction} className="mt-3">
-        <button className="btn-ghost btn-sm w-full justify-start text-slate-600">Log out</button>
+        <button className="btn btn-sm w-full justify-start text-slate-400 hover:bg-white/[0.06] hover:text-white">Log out</button>
       </form>
     </div>
   );
@@ -149,10 +149,10 @@ export function ProductNavigation({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-[#eceef5] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink-950 lg:flex">
         <Link href="/" className="flex items-center gap-2.5 px-6 pb-2 pt-6">
           <BrandMark />
-          <span className="text-[15px] font-extrabold tracking-tight text-ink-950">AgentGuard</span>
+          <span className="text-[15px] font-extrabold tracking-tight text-white">AgentGuard</span>
         </Link>
         {nav}
         {account}
@@ -183,10 +183,10 @@ export function ProductNavigation({
             className="absolute inset-0 bg-ink-950/30 backdrop-blur-[2px]"
             onClick={() => setOpen(false)}
           />
-          <div id="mobile-nav" className="reveal absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col bg-[#eceef5] shadow-2xl">
+          <div id="mobile-nav" className="reveal absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col bg-ink-950 shadow-2xl">
             <div className="flex items-center justify-between px-5 pt-5">
-              <span className="text-[15px] font-extrabold tracking-tight text-ink-950">AgentGuard</span>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setOpen(false)}>
+              <span className="text-[15px] font-extrabold tracking-tight text-white">AgentGuard</span>
+              <button type="button" className="btn btn-sm text-slate-300 hover:bg-white/10" onClick={() => setOpen(false)}>
                 Close
               </button>
             </div>

@@ -12,7 +12,7 @@ export function AuthForm({
   action: string;
   idleLabel: string;
   pendingLabel: string;
-  tone: "dark" | "cyan";
+  tone: "dark" | "cyan" | "ghost";
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
@@ -39,10 +39,10 @@ export function AuthForm({
       <button
         aria-busy={pending}
         disabled={pending}
-        className={`${tone === "cyan" ? "btn-primary" : "btn-dark"} w-full py-3 disabled:cursor-wait disabled:opacity-80`}
+        className={`${tone === "cyan" ? "btn-primary" : tone === "ghost" ? "btn-secondary" : "btn-dark"} w-full py-3 disabled:cursor-wait disabled:opacity-80`}
       >
         {pending ? (
-          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+          <span aria-hidden="true" className={`h-4 w-4 animate-spin rounded-full border-2 ${tone === "ghost" ? "border-slate-300 border-t-ink-950" : "border-white/35 border-t-white"}`} />
         ) : null}
         {pending ? pendingLabel : idleLabel}
       </button>

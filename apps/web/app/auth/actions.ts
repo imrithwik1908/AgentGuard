@@ -12,5 +12,5 @@ export async function logoutAction() {
     // Local session cleanup still wins if the API is unavailable.
   }
   await clearSession();
-  redirect("/auth?mode=login");
+  redirect("/auth?mode=login&signed_out=1");
 }
